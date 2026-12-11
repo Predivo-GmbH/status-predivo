@@ -48,12 +48,12 @@ jobs:
         with:
           ref: ${{ github.head_ref || github.ref_name }}
           token: ${{ steps.app_token.outputs.token || secrets.GH_PAT || github.token }}
-      - name: Update template
-        uses: upptime/uptime-monitor@v1.44.1
-        with:
-          command: "update-template"
-        env:
-          GH_PAT: ${{ steps.app_token.outputs.token || secrets.GH_PAT || github.token }}
+      # PINNED (2026-12-11): the "Update template" step was removed here. It rewrites the workflow files to
+      # Upptime's newest release, and GitHub refuses that push from this repo's own token ("refusing to allow
+      # a GitHub App to create or update workflow ... without `workflows` permission"). So every change to
+      # .upptimerc.yml failed this whole job while a newer Upptime existed (status-predivo #82, closed
+      # unmerged on 11.12.2026). Upptime is updated on purpose instead, by a person with workflow access:
+      # C:\Business\Internal Projects\standards\status-page-standard.md, "Updating Upptime".
       - name: Update response time
         uses: upptime/uptime-monitor@v1.44.1
         with:

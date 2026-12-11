@@ -41,7 +41,9 @@ export function target(stage, slugState, verdict, now) {
 /** Pure: the text for this stage, checked. */
 export function textFor(stage, slug, de, en, verdict) {
   let t = stage === 'healing' && !de && !en ? TEMPLATES.healing(slug) : { de: de || '', en: en || '' }
-  if (stage === 'review') t = { de: `Rückblick: ${t.de}`, en: `Review: ${t.en}` }
+  // The label is added once: the first real reviews read "Rückblick: Rückblick: ..." because the AI had
+  // already written it (incidents of 11 and 24 Nov 2026).
+  if (stage === 'review') t = { de: `Rückblick: ${t.de.replace(/^\s*Rückblick:\s*/i, '')}`, en: `Review: ${t.en.replace(/^\s*(Review|Look back):\s*/i, '')}` }
   const v = guard(t, { probeUp: verdict === 'up' || stage === 'review' })
   return v.ok ? { body: compose(t) } : { error: `the guard refused this text: ${v.reasons.join('; ')}` }
 }

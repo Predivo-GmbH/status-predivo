@@ -1,7 +1,12 @@
 // The one door for AI-written and repair updates (layers B and C), offline. Run: node --test test/*.test.mjs
 import { test } from 'node:test'
 import assert from 'node:assert'
+import fs from 'node:fs'
 import { target, textFor, requestsFor } from '../scripts/post-update.mjs'
+
+// The look back posted on incident vpx3fyksh63z (11.12.2026), kept here so the guard is proven on it.
+export const DE_1112 = 'Fehlalarm: Das Kundenportal war die ganze Zeit erreichbar, und auch die Anmeldung funktionierte. Eine Änderung an der Startseite des Portals hat unsere automatische Prüfung getäuscht, sodass sie eine Störung meldete, die es nicht gab. Wir haben das korrigiert, und ein zusätzlicher Test verhindert, dass dieselbe Art von Änderung die Prüfung erneut täuscht. Wir entschuldigen uns für die irreführenden Meldungen.'
+export const EN_1112 = "False alarm: the client portal was reachable the whole time, and sign-in worked too. A change to the portal's start page misled our automatic check, so it reported an outage that did not happen. We have corrected this, and an extra test now stops the same kind of change from misleading the check again. We apologise for the misleading notices."
 
 const NOW = '2026-01-02T12:00:00.000Z'
 const open = { incident: { id: 'inc1', status: 'investigating' } }
@@ -34,6 +39,22 @@ test('a sound AI text passes; the review is labelled as one', () => {
   assert.ok(textFor('identified', 'website', 'Ein fehlerhaftes Update hat die Website unterbrochen. Wir stellen die vorherige Version wieder her.', 'A faulty update interrupted the website. We are restoring the previous version.', 'down').body)
   const r = textFor('review', 'website', 'Ein fehlerhaftes Update war die Ursache. Es ist behoben, und neue Versionen werden jetzt vorher automatisch geprüft.', 'A faulty update was the cause. It is fixed, and new versions are now checked automatically before release.', 'up')
   assert.ok(r.body.startsWith('Rückblick: ') && r.body.includes('Review: '), r.body)
+})
+test('the review label appears once, even when the text already starts with it', () => {
+  const r = textFor('review', 'website', 'Rückblick: Ein fehlerhaftes Update war die Ursache. Es ist behoben.', 'Review: A faulty update was the cause. It is fixed.', 'up')
+  assert.ok(!r.body.includes('Rückblick: Rückblick:') && !r.body.includes('Review: Review:'), r.body)
+  assert.ok(r.body.startsWith('Rückblick: Ein') && r.body.includes('Review: A faulty'), r.body)
+})
+test('the 11.12.2026 false-alarm review passes the guard', () => {
+  const r = textFor('review', 'client-portal', DE_1112, EN_1112, 'up')
+  assert.ok(r.body, r.error)
+})
+test('every false alarm in statuspage.json is a Statuspage incident id with a reason', () => {
+  const cfg = JSON.parse(fs.readFileSync(new URL('../statuspage.json', import.meta.url), 'utf8'))
+  for (const [id, why] of Object.entries(cfg.false_alarms || {})) {
+    assert.match(id, /^[a-z0-9]{12}$/, `"${id}" does not look like a Statuspage incident id`)
+    assert.ok(typeof why === 'string' && why.length > 20, `${id}: say why it was a false alarm`)
+  }
 })
 test('a review is published as the postmortem of the closed incident, never as an update (Statuspage refuses those, HTTP 422)', () => {
   const r = requestsFor('review', 'inc0', 'Rückblick: x\n\nReview: y')
