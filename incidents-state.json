@@ -1,7 +1,7 @@
 {
   "website": {
     "down": 0,
-    "up": 138,
+    "up": 139,
     "component": "operational",
     "incident": null,
     "lastResolved": {
@@ -10,34 +10,34 @@
     }
   },
   "client-portal": {
-    "down": 21,
+    "down": 22,
     "up": 0,
     "component": "major_outage",
     "incident": {
       "id": "vpx3fyksh63z",
       "status": "investigating",
       "kind": "down",
-      "lastPostAt": "2026-12-11T03:34:04.839Z"
+      "lastPostAt": "2026-12-11T04:35:18.746Z"
     },
     "lastResolved": null
   },
   "contact-form": {
     "down": 0,
-    "up": 138,
+    "up": 139,
     "component": "operational",
     "incident": null,
     "lastResolved": null
   },
   "client-portal-signin": {
     "down": 0,
-    "up": 9313,
+    "up": 9314,
     "component": "operational",
     "incident": null,
     "lastResolved": null
   },
   "email": {
     "down": 0,
-    "up": 138,
+    "up": 139,
     "component": "operational",
     "incident": null,
     "lastResolved": null
