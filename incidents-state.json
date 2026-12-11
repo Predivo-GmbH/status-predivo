@@ -1,7 +1,7 @@
 {
   "website": {
     "down": 0,
-    "up": 126,
+    "up": 127,
     "component": "operational",
     "incident": null,
     "lastResolved": {
@@ -10,7 +10,7 @@
     }
   },
   "client-portal": {
-    "down": 9,
+    "down": 10,
     "up": 0,
     "component": "major_outage",
     "incident": {
@@ -23,21 +23,21 @@
   },
   "contact-form": {
     "down": 0,
-    "up": 126,
+    "up": 127,
     "component": "operational",
     "incident": null,
     "lastResolved": null
   },
   "client-portal-signin": {
     "down": 0,
-    "up": 9301,
+    "up": 9302,
     "component": "operational",
     "incident": null,
     "lastResolved": null
   },
   "email": {
     "down": 0,
-    "up": 126,
+    "up": 127,
     "component": "operational",
     "incident": null,
     "lastResolved": null
