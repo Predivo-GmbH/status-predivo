@@ -13,9 +13,15 @@
 //   node scripts/incident-sync.mjs --dry-run  decide and print, write nothing
 //   node scripts/incident-sync.mjs --drill    the end-to-end proof: a clearly labelled test incident is opened,
 //                                             moved through monitoring and resolved, with emails OFF, then deleted
-import { decide } from './lib/decide.mjs'
+import fs from 'fs'
+import { decide, contentFailure } from './lib/decide.mjs'
 import { guard, compose, TEMPLATES } from './lib/guard.mjs'
 import { cfg, sp, loadState, saveState, verdicts as readVerdicts } from './lib/io.mjs'
+
+/** The HTTP code Upptime recorded for a service (history/<slug>.yml, "code: 200"), or null. */
+function lastCode(slug) {
+  try { return Number((fs.readFileSync(`history/${slug}.yml`, 'utf8').match(/^code:\s*(\d+)/m) || [])[1]) || null } catch { return null }
+}
 
 const DRY = process.argv.includes('--dry-run')
 const DRILL = process.argv.includes('--drill')
@@ -39,6 +45,7 @@ async function apply(a, componentId, opts = {}) {
   const body = textFor(a)
   const components = a.component && componentId ? { [componentId]: a.component } : undefined
   const notify = DRILL ? false : !!a.notify
+  if (a.type === 'hold') { console.log(`  hold ${a.slug}: answers normally but the check words are missing, since ${a.since} - nothing public yet`); return null }
   if (DRY) { console.log('  would', a.type, a.slug, a.component || '', notify ? '(email)' : '', body ? `\n    ${body.replace(/\n/g, '\n    ')}` : ''); return a.id || 'dry-run-id' }
   if (a.type === 'component') { await sp('PATCH', `/components/${componentId}`, { component: { status: a.component } }); return null }
   if (a.type === 'open') {
@@ -100,7 +107,8 @@ async function run() {
   }
 
   const now = new Date().toISOString()
-  const { state: next, actions } = decide(state, verdicts, now)
+  const content = Object.fromEntries(Object.entries(verdicts).filter(([slug, v]) => contentFailure(slug, v, lastCode(slug), cfg)).map(([slug]) => [slug, true]))
+  const { state: next, actions } = decide(state, verdicts, now, { content })
   console.log(`verdicts: ${Object.entries(verdicts).map(([k, v]) => `${k}=${v}`).join(', ')} | actions: ${actions.map((a) => `${a.type}:${a.slug}`).join(', ') || 'none'}`)
   // Save what was done even when an action fails halfway: otherwise the next run would not know an
   // incident is already open and would open a second one.

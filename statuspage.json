@@ -8,6 +8,12 @@
     "client-portal-signin": "05xczjgp30mq",
     "email": "scnqqspwtq5x"
   },
+  "content_checks": {
+    "website": [200],
+    "client-portal": [200],
+    "contact-form": [405],
+    "client-portal-signin": [200]
+  },
   "false_alarms": {
     "vpx3fyksh63z": "11.12.2026 client portal: a page title change hid the words the check looks for; the portal answered HTTP 200 on every attempt (Cockpit #1532, fixed by #1569)"
   }

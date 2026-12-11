@@ -15,19 +15,38 @@ export const OPEN_AFTER = 2
 export const RESOLVE_AFTER = 3
 export const REOPEN_WINDOW_MIN = 60
 export const SILENCE_MIN = 60
+// A CONTENT FAILURE IS HELD BACK (Roger 2026-12-11, «Yes, build all four guards»). On 11.12.2026 the portal
+// answered HTTP 200 all night, but a page wording change hid the words the check looks for: the public page
+// showed a major outage for 6.5 h and subscribers were emailed. Now a failure where the service answers with
+// its normal code and only the words are missing opens NO public incident for CONTENT_HOLD_MIN, unless a
+// second service on the page fails at the same time (then it is real, e.g. a host error page everywhere).
+// While held, the state carries `held`; production-monitor turns that into an urgent board row.
+export const CONTENT_HOLD_MIN = 30
 const COMPONENT = { up: 'operational', degraded: 'degraded_performance', down: 'major_outage' }
 
 const minutes = (a, b) => (new Date(a) - new Date(b)) / 60000
 
 /**
- * @param {object} state      { [slug]: { down, up, component, incident: {id, status, kind, lastPostAt}|null, lastResolved: {id, at}|null } }
+ * Pure: is this failure a CONTENT failure? Upptime said "down" although the service answered with the
+ * code it normally answers (statuspage.json `content_checks: { slug: [codes] }`), so only the words were
+ * missing. A service without a text check (e.g. the mail server) is never a content failure.
+ */
+export function contentFailure(slug, verdict, code, cfg) {
+  const codes = cfg?.content_checks?.[slug]
+  return verdict !== 'up' && Array.isArray(codes) && codes.includes(Number(code))
+}
+
+/**
+ * @param {object} state      { [slug]: { down, up, component, incident: {id, status, kind, lastPostAt}|null, lastResolved: {id, at}|null, held?: {since} } }
  * @param {object} verdicts   { [slug]: 'up' | 'down' | 'degraded' }   (Upptime, this run)
  * @param {string} now        ISO time of this run
+ * @param {object} [opts]     { content: { [slug]: true } } - this run's failure of slug is a content failure
  * @returns {{ state: object, actions: object[] }}
  */
-export function decide(state, verdicts, now) {
+export function decide(state, verdicts, now, opts = {}) {
   const next = structuredClone(state || {})
   const actions = []
+  const failingSlugs = Object.entries(verdicts).filter(([, v]) => v !== 'up').map(([k]) => k)
   for (const [slug, verdict] of Object.entries(verdicts)) {
     if (!COMPONENT[verdict]) throw new Error(`unknown verdict "${verdict}" for ${slug}`)
     const s = next[slug] || (next[slug] = { down: 0, up: 0, component: 'operational', incident: null, lastResolved: null })
@@ -40,8 +59,20 @@ export function decide(state, verdicts, now) {
     if (!failing) wantComponent = 'operational'
 
     const inc = s.incident
+    // The content hold: only before an incident exists, only while no other service fails.
+    const alone = failingSlugs.length === 1
+    if (failing && !inc && opts.content?.[slug] && alone) {
+      s.held = s.held || { since: now }
+      if (minutes(now, s.held.since) < CONTENT_HOLD_MIN) {
+        actions.push({ type: 'hold', slug, since: s.held.since })
+        continue // nothing public: the colour stays, no incident, no email
+      }
+    }
+    if (!failing && s.held) { s.lastHeld = { since: s.held.since, until: now }; delete s.held }
+
     if (failing && s.down >= OPEN_AFTER) {
       if (!inc) {
+        if (s.held) { s.lastHeld = { since: s.held.since, until: now, opened: true }; delete s.held }
         const recent = s.lastResolved && minutes(now, s.lastResolved.at) < REOPEN_WINDOW_MIN
         actions.push({ type: recent ? 'reopen' : 'open', slug, kind: verdict, id: recent ? s.lastResolved.id : undefined, component: wantComponent, notify: true })
         s.incident = { id: recent ? s.lastResolved.id : null, status: 'investigating', kind: verdict, lastPostAt: now }
