@@ -18,7 +18,9 @@ sites:
     slug: client-portal
     icon: https://predivo.ch/favicon-32x32.png
     maxResponseTime: 10000
-    __dangerous__body_down_if_text_missing: "Project Portal"
+    # German first since cockpit 60b0fecd: this word is in the page title and the loading line of
+    # cockpit/client-portal/index.html. Change both together, or the page reports an outage that is not one.
+    __dangerous__body_down_if_text_missing: "Projektportal"
 
   # Roger 2026-10-01 ("All three"): what clients rely on that the two page checks cannot see.
   # The contact form is asked with a plain GET: its script answers 405 "Method not allowed" - proof
