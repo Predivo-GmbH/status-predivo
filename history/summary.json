@@ -40,17 +40,17 @@
     "url": "https://portal.predivo.ch",
     "icon": "https://predivo.ch/favicon-32x32.png",
     "slug": "client-portal",
-    "status": "up",
+    "status": "down",
     "uptime": "99.81%",
-    "uptimeDay": "99.34%",
-    "uptimeWeek": "99.72%",
+    "uptimeDay": "99.33%",
+    "uptimeWeek": "99.71%",
     "uptimeMonth": "99.77%",
     "uptimeYear": "99.81%",
-    "time": 513,
-    "timeDay": 435,
+    "time": 512,
+    "timeDay": 457,
     "timeWeek": 502,
     "timeMonth": 504,
-    "timeYear": 513,
+    "timeYear": 512,
     "dailyMinutesDown": {
       "2026-10-02": 9,
       "2026-10-18": 18,
@@ -67,7 +67,8 @@
       "2026-11-28": 10,
       "2026-12-04": 9,
       "2026-12-09": 10,
-      "2026-12-10": 10
+      "2026-12-10": 10,
+      "2026-12-11": 0
     }
   },
   {
