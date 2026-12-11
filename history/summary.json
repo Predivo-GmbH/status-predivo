@@ -5,16 +5,16 @@
     "icon": "https://predivo.ch/favicon-32x32.png",
     "slug": "website",
     "status": "up",
-    "uptime": "99.71%",
-    "uptimeDay": "99.00%",
-    "uptimeWeek": "99.57%",
-    "uptimeMonth": "99.69%",
-    "uptimeYear": "99.71%",
-    "time": 1123,
-    "timeDay": 1179,
-    "timeWeek": 1385,
-    "timeMonth": 1329,
-    "timeYear": 1123,
+    "uptime": "99.70%",
+    "uptimeDay": "99.01%",
+    "uptimeWeek": "99.43%",
+    "uptimeMonth": "99.66%",
+    "uptimeYear": "99.70%",
+    "time": 1121,
+    "timeDay": 975,
+    "timeWeek": 1349,
+    "timeMonth": 1320,
+    "timeYear": 1121,
     "dailyMinutesDown": {
       "2026-10-02": 14,
       "2026-10-18": 28,
@@ -32,7 +32,8 @@
       "2026-11-28": 14,
       "2026-12-04": 14,
       "2026-12-09": 14,
-      "2026-12-10": 14
+      "2026-12-10": 14,
+      "2026-12-11": 14
     }
   },
   {
@@ -41,16 +42,16 @@
     "icon": "https://predivo.ch/favicon-32x32.png",
     "slug": "client-portal",
     "status": "up",
-    "uptime": "99.42%",
-    "uptimeDay": "71.72%",
-    "uptimeWeek": "95.77%",
-    "uptimeMonth": "98.88%",
-    "uptimeYear": "99.42%",
-    "time": 511,
-    "timeDay": 444,
-    "timeWeek": 493,
-    "timeMonth": 504,
-    "timeYear": 511,
+    "uptime": "99.41%",
+    "uptimeDay": "71.73%",
+    "uptimeWeek": "95.68%",
+    "uptimeMonth": "98.86%",
+    "uptimeYear": "99.41%",
+    "time": 516,
+    "timeDay": 570,
+    "timeWeek": 531,
+    "timeMonth": 516,
+    "timeYear": 516,
     "dailyMinutesDown": {
       "2026-10-02": 9,
       "2026-10-18": 18,
@@ -68,7 +69,7 @@
       "2026-12-04": 9,
       "2026-12-09": 10,
       "2026-12-10": 10,
-      "2026-12-11": 398
+      "2026-12-11": 407
     }
   },
   {
@@ -77,16 +78,16 @@
     "icon": "https://icons.duckduckgo.com/ip3/predivo.ch.ico",
     "slug": "contact-form",
     "status": "up",
-    "uptime": "99.90%",
-    "uptimeDay": "99.67%",
-    "uptimeWeek": "99.86%",
-    "uptimeMonth": "99.89%",
-    "uptimeYear": "99.90%",
-    "time": 464,
-    "timeDay": 464,
-    "timeWeek": 502,
-    "timeMonth": 467,
-    "timeYear": 464,
+    "uptime": "99.89%",
+    "uptimeDay": "99.69%",
+    "uptimeWeek": "99.81%",
+    "uptimeMonth": "99.88%",
+    "uptimeYear": "99.89%",
+    "time": 462,
+    "timeDay": 351,
+    "timeWeek": 484,
+    "timeMonth": 463,
+    "timeYear": 462,
     "dailyMinutesDown": {
       "2026-10-02": 5,
       "2026-10-18": 10,
@@ -103,7 +104,8 @@
       "2026-11-28": 5,
       "2026-12-04": 5,
       "2026-12-09": 5,
-      "2026-12-10": 5
+      "2026-12-10": 5,
+      "2026-12-11": 5
     }
   },
   {
@@ -117,11 +119,11 @@
     "uptimeWeek": "100.00%",
     "uptimeMonth": "100.00%",
     "uptimeYear": "99.99%",
-    "time": 695,
+    "time": 692,
     "timeDay": 461,
-    "timeWeek": 621,
-    "timeMonth": 619,
-    "timeYear": 695,
+    "timeWeek": 601,
+    "timeMonth": 614,
+    "timeYear": 692,
     "dailyMinutesDown": {
       "2026-10-17": 8
     }
@@ -133,14 +135,14 @@
     "slug": "email",
     "status": "up",
     "uptime": "99.98%",
-    "uptimeDay": "99.96%",
+    "uptimeDay": "99.97%",
     "uptimeWeek": "99.98%",
     "uptimeMonth": "99.98%",
     "uptimeYear": "99.98%",
     "time": 132,
-    "timeDay": 124,
-    "timeWeek": 142,
-    "timeMonth": 133,
+    "timeDay": 96,
+    "timeWeek": 138,
+    "timeMonth": 132,
     "timeYear": 132,
     "dailyMinutesDown": {
       "2026-10-02": 1,
@@ -158,7 +160,8 @@
       "2026-11-28": 1,
       "2026-12-04": 1,
       "2026-12-09": 1,
-      "2026-12-10": 1
+      "2026-12-10": 1,
+      "2026-12-11": 0
     }
   }
 ]
