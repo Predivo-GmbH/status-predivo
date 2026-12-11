@@ -14,10 +14,13 @@
 # * More by Anand Chowdhary: https://anandchowdhary.com
 
 
+# PINNED (2026-12-11): no nightly schedule any more. This job can never succeed with this repo's own
+# token: GitHub refuses a push that changes workflow files without `workflows` permission, so it failed
+# every night and ran Upptime's unpinned master code while doing so. Upptime is updated on purpose by a
+# person with workflow access: C:\Business\Internal Projects\standards\status-page-standard.md,
+# "Updating Upptime". A manual run stays possible once a token with that permission is configured.
 name: Update Template CI
 on:
-  schedule:
-    - cron: "0 0 * * *"
   repository_dispatch:
     types: [update_template]
   workflow_dispatch:

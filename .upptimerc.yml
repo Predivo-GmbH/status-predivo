@@ -13,6 +13,9 @@ sites:
     maxResponseTime: 10000
     # a 200 from a host error or parking page is not our site
     __dangerous__body_down_if_text_missing: "Predivo"
+  # The visible title is German ("Projektportal") since 11.12.2026. The words below sit in the page's
+  # <meta name="uptime-check"> tag, guarded by a test in the portal (Cockpit #1569), so a wording change
+  # on the page can no longer report a working portal as down.
   - name: Client portal
     url: https://portal.predivo.ch
     slug: client-portal
