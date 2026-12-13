@@ -22,7 +22,7 @@ on:
         default: false
 permissions:
   contents: write # the incident state lives on the incident-state branch, written through the contents API
-  actions: read # when the last Uptime CI run ended
+  actions: read # which Uptime CI run finished last, and when
 concurrency:
   group: statuspage-sync
   cancel-in-progress: false
@@ -31,21 +31,27 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      # ONE CHECK, ONE SET OF RESULTS (13.12.2026): ask which Uptime CI run finished last, then read history/
-      # exactly as it stood when that run ended. Asked before the checkout, so the checkout contains it.
+      # ONE CHECK, ONE SET OF RESULTS (13.12.2026): take the newest successful Uptime CI run (its id is the
+      # mark that is counted once; runs never overlap, so ids are in finishing order), then read history/ as it
+      # stood when that run's last step ended. Step times come from the runner's clock, like Upptime's commit
+      # times; GitHub's own run times do not, and could cut off a run's last commits. Re-runs do not count as
+      # checks (not every sync would see them); their results are read with the next check.
+      # Asked before the checkout, so the checkout contains it.
       - name: The last finished check
         id: check
         if: ${{ !inputs.drill }}
         env:
           GH_TOKEN: ${{ github.token }}
-          # the run that started this sync: a re-run of an old one is not among the newest runs listed
-          TRIGGER: ${{ github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'master' && github.event.workflow_run.updated_at || '' }}
+          # the run that started this sync: the list may not show it as finished yet
+          TRIGGER: ${{ github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'master' && github.event.workflow_run.run_attempt == 1 && github.event.workflow_run.id || '' }}
         run: |
-          end=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/uptime.yml/runs?branch=master&status=success&per_page=20" --jq '[.workflow_runs[].updated_at] | max // empty')
-          end=$(printf '%s\n' "$end" "$TRIGGER" | sort | tail -n 1)
+          ids=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/uptime.yml/runs?branch=master&status=success&per_page=20" --jq '.workflow_runs[] | select(.run_attempt == 1) | .id')
+          id=$(printf '%s\n' $ids $TRIGGER | sort -n | tail -n 1)
+          test -n "$id"
+          end=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/jobs" --jq '[.jobs[].steps[].completed_at] | max // empty')
           test -n "$end"
+          echo "id=$id" >> "$GITHUB_OUTPUT"
           echo "end=$end" >> "$GITHUB_OUTPUT"
-          echo "at=$(date -d "$end" +%s)" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v6
         with:
           ref: master
@@ -68,5 +74,5 @@ jobs:
         env:
           STATUSPAGE_API_KEY: ${{ secrets.STATUSPAGE_API_KEY }}
           GITHUB_TOKEN: ${{ github.token }}
-          CHECK_AT: ${{ steps.check.outputs.at }}
+          CHECK_RUN: ${{ steps.check.outputs.id }}
         run: node scripts/incident-sync.mjs ${{ inputs.drill && '--drill' || '' }}
