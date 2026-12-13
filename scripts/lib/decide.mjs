@@ -41,6 +41,7 @@ export function contentFailure(slug, verdict, code, cfg) {
  * @param {object} verdicts   { [slug]: 'up' | 'down' | 'degraded' }   (Upptime, this run)
  * @param {string} now        ISO time of this run
  * @param {object} [opts]     { content: { [slug]: true } } - this run's failure of slug is a content failure
+ *                            { check: number } - when the Uptime CI run that produced the verdicts ended
  * @returns {{ state: object, actions: object[] }}
  */
 export function decide(state, verdicts, now, opts = {}) {
@@ -48,10 +49,22 @@ export function decide(state, verdicts, now, opts = {}) {
   const actions = []
   const failingSlugs = Object.entries(verdicts).filter(([, v]) => v !== 'up').map(([k]) => k)
   for (const [slug, verdict] of Object.entries(verdicts)) {
+    const known = !!next[slug]
     if (!COMPONENT[verdict]) throw new Error(`unknown verdict "${verdict}" for ${slug}`)
     const s = next[slug] || (next[slug] = { down: 0, up: 0, component: 'operational', incident: null, lastResolved: null })
     const failing = verdict !== 'up'
-    if (failing) { s.down += 1; s.up = 0 } else { s.up += 1; s.down = 0 }
+    // ONE CHECK COUNTS ONCE (13.12.2026). Several syncs can read the same Upptime result (the hourly schedule
+    // 20 s after the run's own sync): one failed check counted as "2 in a row", four incidents opened and
+    // subscribers were emailed about services that had already answered again. A record written before this
+    // rule carries no check: what it reads first it may already have counted, so it only takes over the mark.
+    // Results older than the ones already counted change nothing.
+    if (opts.check && s.check > opts.check) continue
+    // (a verdict that contradicts such a record's streak was certainly not counted yet)
+    const contradicts = failing ? s.up > 0 : s.down > 0
+    const counts = !opts.check || (s.check ? opts.check > s.check : !known || contradicts)
+    if (opts.check) s.check = opts.check
+    if (failing) s.up = 0; else s.down = 0
+    if (counts) { if (failing) s.down += 1; else s.up += 1 }
 
     // what the service should show: red only after OPEN_AFTER failures, green on the first good check
     let wantComponent = s.component
@@ -103,4 +116,13 @@ export function decide(state, verdicts, now, opts = {}) {
     s.component = wantComponent
   }
   return { state: next, actions }
+}
+
+/**
+ * Pure: what is kept for a service whose public action failed: the incident as it was, so the action is
+ * tried again, and the checks as counted, so the retry needs no further check.
+ */
+export function undoAction(before, after) {
+  if (!before) return undefined
+  return { ...structuredClone(before), down: after.down, up: after.up, ...(after.check && { check: after.check }) }
 }
