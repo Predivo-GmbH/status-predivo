@@ -41,6 +41,8 @@ export function contentFailure(slug, verdict, code, cfg) {
  * @param {object} verdicts   { [slug]: 'up' | 'down' | 'degraded' }   (Upptime, this run)
  * @param {string} now        ISO time of this run
  * @param {object} [opts]     { content: { [slug]: true } } - this run's failure of slug is a content failure
+ *                            { check: number } - which Uptime CI run produced the verdicts; a check that was
+ *                            already counted counts nothing again (13.12.2026: see below)
  * @returns {{ state: object, actions: object[] }}
  */
 export function decide(state, verdicts, now, opts = {}) {
@@ -51,6 +53,13 @@ export function decide(state, verdicts, now, opts = {}) {
     if (!COMPONENT[verdict]) throw new Error(`unknown verdict "${verdict}" for ${slug}`)
     const s = next[slug] || (next[slug] = { down: 0, up: 0, component: 'operational', incident: null, lastResolved: null })
     const failing = verdict !== 'up'
+    // ONE CHECK COUNTS ONCE (13.12.2026). The sync also runs on its hourly schedule, and two syncs read the
+    // same Upptime result 20 s apart: one failed check counted as "2 in a row", four incidents opened and
+    // subscribers were emailed about services that had already answered again.
+    if (opts.check) {
+      if (s.check && opts.check <= s.check) continue
+      s.check = opts.check
+    }
     if (failing) { s.down += 1; s.up = 0 } else { s.up += 1; s.down = 0 }
 
     // what the service should show: red only after OPEN_AFTER failures, green on the first good check
