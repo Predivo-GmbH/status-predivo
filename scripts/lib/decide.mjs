@@ -22,6 +22,9 @@ export const SILENCE_MIN = 60
 // second service on the page fails at the same time (then it is real, e.g. a host error page everywhere).
 // While held, the state carries `held`; production-monitor turns that into an urgent board row.
 export const CONTENT_HOLD_MIN = 30
+// The safety net: when no sync has counted a check for this long (the triggers after Uptime CI are lost),
+// any sync counts again.
+export const UNCOUNTED_MIN = 30
 const COMPONENT = { up: 'operational', degraded: 'degraded_performance', down: 'major_outage' }
 
 const minutes = (a, b) => (new Date(a) - new Date(b)) / 60000
@@ -41,8 +44,8 @@ export function contentFailure(slug, verdict, code, cfg) {
  * @param {object} verdicts   { [slug]: 'up' | 'down' | 'degraded' }   (Upptime, this run)
  * @param {string} now        ISO time of this run
  * @param {object} [opts]     { content: { [slug]: true } } - this run's failure of slug is a content failure
- *                            { check: number } - which Uptime CI run produced the verdicts; a check that was
- *                            already counted counts nothing again (13.12.2026: see below)
+ *                            { fresh: false } - this sync was NOT started by a finished Uptime CI run, so it
+ *                            counts no check (13.12.2026: see below)
  * @returns {{ state: object, actions: object[] }}
  */
 export function decide(state, verdicts, now, opts = {}) {
@@ -55,12 +58,12 @@ export function decide(state, verdicts, now, opts = {}) {
     const failing = verdict !== 'up'
     // ONE CHECK COUNTS ONCE (13.12.2026). The sync also runs on its hourly schedule, and two syncs read the
     // same Upptime result 20 s apart: one failed check counted as "2 in a row", four incidents opened and
-    // subscribers were emailed about services that had already answered again.
-    if (opts.check) {
-      if (s.check && opts.check <= s.check) continue
-      s.check = opts.check
+    // subscribers were emailed about services that had already answered again. Only the sync that a
+    // finished Uptime CI run starts counts; the time rules (still-working line, content hold) run always.
+    if (opts.fresh !== false || !s.countedAt || minutes(now, s.countedAt) >= UNCOUNTED_MIN) {
+      s.countedAt = now
+      if (failing) { s.down += 1; s.up = 0 } else { s.up += 1; s.down = 0 }
     }
-    if (failing) { s.down += 1; s.up = 0 } else { s.up += 1; s.down = 0 }
 
     // what the service should show: red only after OPEN_AFTER failures, green on the first good check
     let wantComponent = s.component

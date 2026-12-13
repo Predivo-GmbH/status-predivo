@@ -1,6 +1,6 @@
 # Decisions
 ## 2026-12-13 - one Uptime result counts once
 
-- Chosen: the sync records the id of the Uptime CI run per service and skips a run it already counted (asked before the checkout).
-- Alternatives: drop the hourly schedule (loses the safety net and a manual dispatch would still double count); compare the history commit (no commit when the status does not change).
+- Chosen: only the sync started by a successful Uptime CI run counts a check; any sync counts again after 30 uncounted minutes (lost triggers).
+- Alternatives: remember the Uptime run id (rejected in review: the id is not bound to the files read, reruns keep it, the lookup can fail); drop the hourly schedule (loses the safety net); a minimum gap between counts (Uptime runs 7-10 minutes apart, too close to tell apart).
 - Not changed: a check that times out takes 5 minutes per service, so one Uptime run of a full outage lasts about 20 minutes.

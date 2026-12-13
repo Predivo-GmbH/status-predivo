@@ -108,10 +108,9 @@ async function run() {
 
   const now = new Date().toISOString()
   const content = Object.fromEntries(Object.entries(verdicts).filter(([slug, v]) => contentFailure(slug, v, lastCode(slug), cfg)).map(([slug]) => [slug, true]))
-  // which Uptime CI run these verdicts come from, asked by the workflow BEFORE the checkout
-  const check = Number(process.env.CHECK_ID) || undefined
-  if (!check && !DRY) console.log('::warning::CHECK_ID is missing - a second sync of the same check would count it twice')
-  const { state: next, actions } = decide(state, verdicts, now, { content, check })
+  // false on the schedule, a manual start and after a failed Uptime run: those bring no new check
+  const fresh = process.env.FRESH_CHECK !== 'false'
+  const { state: next, actions } = decide(state, verdicts, now, { content, fresh })
   console.log(`verdicts: ${Object.entries(verdicts).map(([k, v]) => `${k}=${v}`).join(', ')} | actions: ${actions.map((a) => `${a.type}:${a.slug}`).join(', ') || 'none'}`)
   // Save what was done even when an action fails halfway: otherwise the next run would not know an
   // incident is already open and would open a second one.

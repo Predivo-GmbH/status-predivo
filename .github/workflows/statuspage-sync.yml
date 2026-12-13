@@ -22,7 +22,6 @@ on:
         default: false
 permissions:
   contents: write # the incident state lives on the incident-state branch, written through the contents API
-  actions: read # which Uptime CI run produced the verdicts
 concurrency:
   group: statuspage-sync
   cancel-in-progress: false
@@ -31,12 +30,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      # asked BEFORE the checkout, so the files read below are at least as new as this run
-      - name: Which check is this
-        id: check
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: echo "id=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/uptime.yml/runs?status=success&per_page=1" --jq '.workflow_runs[0].id')" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v6
         with:
           ref: master
@@ -50,5 +43,6 @@ jobs:
         env:
           STATUSPAGE_API_KEY: ${{ secrets.STATUSPAGE_API_KEY }}
           GITHUB_TOKEN: ${{ github.token }}
-          CHECK_ID: ${{ steps.check.outputs.id }}
+          # only a successful Uptime CI run brings a new check (13.12.2026)
+          FRESH_CHECK: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' }}
         run: node scripts/incident-sync.mjs ${{ inputs.drill && '--drill' || '' }}
