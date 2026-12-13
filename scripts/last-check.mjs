@@ -23,12 +23,12 @@ export function checkEnd(jobs) {
  * @param {string} [trigger]  id of the Uptime CI run that started this sync; the list may not show it yet
  */
 export async function lastCheck(get, trigger) {
-  const { workflow_runs: runs } = await get(`/actions/workflows/uptime.yml/runs?branch=master&per_page=${RECENT}`)
-  const ids = new Set(runs.map((r) => String(r.id)))
-  if (trigger) ids.add(String(trigger))
-  const ends = await Promise.all([...ids].map(async (id) => checkEnd((await get(`/actions/runs/${id}/attempts/1/jobs`)).jobs)))
-  const end = Math.max(0, ...ends)
-  if (!end) throw new Error('no successful Uptime CI check among the recent runs')
+  const list = async (filter) => (await get(`/actions/workflows/uptime.yml/runs?branch=master&per_page=${RECENT}${filter}`)).workflow_runs.map((r) => String(r.id))
+  const latestEnd = async (ids) => Math.max(0, ...await Promise.all([...new Set(ids)].map(async (id) => checkEnd((await get(`/actions/runs/${id}/attempts/1/jobs`)).jobs))))
+  // after a long run of failed checks the recent runs hold none: take the last that succeeded, however old, so
+  // the hourly sync can still post "still working on it" and retry a failed action
+  const end = await latestEnd([...await list(''), ...(trigger ? [String(trigger)] : [])]) || await latestEnd(await list('&status=success'))
+  if (!end) throw new Error('no successful Uptime CI check found')
   return end
 }
 

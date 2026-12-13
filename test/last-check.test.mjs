@@ -32,6 +32,13 @@ test('a first attempt that failed or is still running is no check', async () => 
   assert.equal(checkEnd([job('09:05:00', null)]), 0)
 })
 
+test('after many failed checks the last successful one is still found', async () => {
+  const recent = api([3, 2], { 2: [job('09:05:00', 'failure')], 3: [job('09:10:00', 'failure')] })
+  const older = api([1], { 1: [job('08:00:00')] })
+  const get = (path) => (path.includes('status=success') || path.includes('runs/1/') ? older : recent)(path)
+  assert.equal(await lastCheck(get), at('08:00:00'))
+})
+
 test('no successful check stops the sync', async () => {
   await assert.rejects(lastCheck(api([1], { 1: [job('09:00:00', 'failure')] })), /no successful/)
 })
