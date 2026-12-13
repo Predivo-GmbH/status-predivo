@@ -51,6 +51,16 @@ test('a repeated read still posts the "still working" line', () => {
   assert.deepEqual(types(decide(s, { email: 'down' }, T(70), { check: 2 })), ['still'])
 })
 
+test('without a check nothing is counted, and the "still working" line is still posted', () => {
+  let s = decide({}, { email: 'down' }, T(0), { check: 1 }).state
+  s = decide(s, { email: 'down' }, T(5), { check: 2 }).state
+  s.email.incident.id = 'x'
+  const r = decide(s, { email: 'down' }, T(70), { check: 0 })
+  assert.deepEqual(types(r), ['still'])
+  assert.equal(r.state.email.down, 2)
+  assert.equal(decide({}, { email: 'down' }, T(0), { check: 0 }).state.email.down, 0)
+})
+
 test('a failed public action is retried without waiting for another check', () => {
   const one = decide({}, { email: 'down' }, T(0), { check: 1 }).state
   const two = decide(one, { email: 'down' }, T(5), { check: 2 }).state
