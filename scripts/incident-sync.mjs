@@ -14,7 +14,7 @@
 //   node scripts/incident-sync.mjs --drill    the end-to-end proof: a clearly labelled test incident is opened,
 //                                             moved through monitoring and resolved, with emails OFF, then deleted
 import fs from 'fs'
-import { decide, contentFailure } from './lib/decide.mjs'
+import { decide, contentFailure, undoAction } from './lib/decide.mjs'
 import { guard, compose, TEMPLATES } from './lib/guard.mjs'
 import { cfg, sp, loadState, saveState, verdicts as readVerdicts } from './lib/io.mjs'
 
@@ -124,7 +124,7 @@ async function run() {
     } catch (e) {
       failure = failure || e
       console.error(`::error::${a.type} ${a.slug} failed: ${e.message}`)
-      next[a.slug] = state[a.slug] ? structuredClone(state[a.slug]) : undefined
+      next[a.slug] = undoAction(state[a.slug], next[a.slug])
       if (!next[a.slug]) delete next[a.slug]
     }
   }

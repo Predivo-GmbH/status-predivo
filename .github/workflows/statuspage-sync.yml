@@ -43,6 +43,6 @@ jobs:
         env:
           STATUSPAGE_API_KEY: ${{ secrets.STATUSPAGE_API_KEY }}
           GITHUB_TOKEN: ${{ github.token }}
-          # only a successful Uptime CI run brings a new check (13.12.2026)
-          FRESH_CHECK: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' }}
+          # only a successful Uptime CI run of master brings a new check, and a re-run brings none (13.12.2026)
+          FRESH_CHECK: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'master' && github.run_attempt == 1 }}
         run: node scripts/incident-sync.mjs ${{ inputs.drill && '--drill' || '' }}

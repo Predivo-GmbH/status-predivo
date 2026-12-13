@@ -25,6 +25,8 @@ export const CONTENT_HOLD_MIN = 30
 // The safety net: when no sync has counted a check for this long (the triggers after Uptime CI are lost),
 // any sync counts again.
 export const UNCOUNTED_MIN = 30
+// ...and the Uptime-triggered sync that arrives right after such a count reads the same result: it counts nothing.
+export const NET_ECHO_MIN = 5
 const COMPONENT = { up: 'operational', degraded: 'degraded_performance', down: 'major_outage' }
 
 const minutes = (a, b) => (new Date(a) - new Date(b)) / 60000
@@ -60,9 +62,14 @@ export function decide(state, verdicts, now, opts = {}) {
     // same Upptime result 20 s apart: one failed check counted as "2 in a row", four incidents opened and
     // subscribers were emailed about services that had already answered again. Only the sync that a
     // finished Uptime CI run starts counts; the time rules (still-working line, content hold) run always.
-    if (opts.fresh !== false || !s.countedAt || minutes(now, s.countedAt) >= UNCOUNTED_MIN) {
+    // A changed verdict always ends the opposite streak, counted or not.
+    const net = opts.fresh === false && (!s.countedAt || minutes(now, s.countedAt) >= UNCOUNTED_MIN)
+    const counts = opts.fresh === false ? net : !(s.netAt && minutes(now, s.netAt) < NET_ECHO_MIN)
+    if (failing) s.up = 0; else s.down = 0
+    if (counts) {
       s.countedAt = now
-      if (failing) { s.down += 1; s.up = 0 } else { s.up += 1; s.down = 0 }
+      if (net) s.netAt = now; else delete s.netAt
+      if (failing) s.down += 1; else s.up += 1
     }
 
     // what the service should show: red only after OPEN_AFTER failures, green on the first good check
@@ -115,4 +122,15 @@ export function decide(state, verdicts, now, opts = {}) {
     s.component = wantComponent
   }
   return { state: next, actions }
+}
+
+/**
+ * Pure: what is kept for a service whose public action failed: the incident as it was, so the action is
+ * tried again, and the checks as counted, so the retry needs no further check.
+ */
+export function undoAction(before, after) {
+  if (!before) return undefined
+  const kept = structuredClone(before)
+  for (const k of ['down', 'up', 'countedAt', 'netAt']) if (after?.[k] !== undefined) kept[k] = after[k]
+  return kept
 }
