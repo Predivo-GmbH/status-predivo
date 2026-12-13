@@ -1,0 +1,37 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { lastCheck, checkEnd } from '../scripts/last-check.mjs'
+
+const job = (time, conclusion = 'success') => ({ conclusion, steps: [{ completed_at: `2026-12-13T${time}Z` }, { completed_at: null }] })
+const at = (time) => Date.parse(`2026-12-13T${time}Z`) / 1000
+
+// listed: run ids as GitHub lists them (newest created first); attempts: the first-attempt jobs of each
+const api = (listed, attempts) => async (path) => {
+  if (path.includes('/workflows/')) return { workflow_runs: listed.map((id) => ({ id })) }
+  return { jobs: attempts[path.match(/runs\/(\d+)\/attempts\/1\/jobs/)[1]] }
+}
+
+test('the check that ended last counts, not the one created last', async () => {
+  const get = api([2, 1], { 1: [job('09:10:00')], 2: [job('09:05:00')] })
+  assert.equal(await lastCheck(get), at('09:10:00'))
+})
+
+test('every sync of one check gets the same mark, with or without the triggering run', async () => {
+  const get = api([1], { 1: [job('09:00:00')] })
+  assert.equal(await lastCheck(get, '1'), await lastCheck(get))
+})
+
+test('the triggering run counts even before the list shows it', async () => {
+  const get = api([1], { 1: [job('09:00:00')], 2: [job('09:05:00')] })
+  assert.equal(await lastCheck(get, '2'), at('09:05:00'))
+})
+
+test('a first attempt that failed or is still running is no check', async () => {
+  const get = api([3, 2, 1], { 1: [job('09:00:00')], 2: [job('09:05:00', 'failure')], 3: [] })
+  assert.equal(await lastCheck(get, '2'), at('09:00:00'))
+  assert.equal(checkEnd([job('09:05:00', null)]), 0)
+})
+
+test('no successful check stops the sync', async () => {
+  await assert.rejects(lastCheck(api([1], { 1: [job('09:00:00', 'failure')] })), /no successful/)
+})

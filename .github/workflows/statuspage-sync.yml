@@ -31,43 +31,31 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      # ONE CHECK, ONE SET OF RESULTS (13.12.2026): a check is a successful Uptime CI run, marked by when the last
-      # step of its FIRST attempt ended; history/ is read as it stood at that moment. Step times come from the
-      # runner's clock, like Upptime's commit times; GitHub's own run times do not, and could cut off a run's last
-      # commits. Candidates: the newest run listed and the run that started this sync; the one that ended later.
-      # Asked before the checkout, so the checkout contains it.
+      - uses: actions/checkout@v6
+        with:
+          ref: master
+          fetch-depth: 500
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      # ONE CHECK, ONE SET OF RESULTS (13.12.2026): ask which Uptime CI check finished last (scripts/last-check.mjs),
+      # then read history/ exactly as it stood when it ended. Fetched after asking, so its commits are there.
       - name: The last finished check
         id: check
         if: ${{ !inputs.drill }}
         env:
           GH_TOKEN: ${{ github.token }}
-          # the run that started this sync: the list may not show it, and it may have finished after the newest one
-          TRIGGER: ${{ github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'master' && github.event.workflow_run.id || '' }}
-        run: |
-          newest=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/uptime.yml/runs?branch=master&status=success&per_page=1" --jq '.workflow_runs[].id')
-          ends=""
-          for id in $newest $TRIGGER; do
-            ends+=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/attempts/1/jobs" --jq '.jobs[].steps[].completed_at // empty')$'\n'
-          done
-          end=$(printf '%s' "$ends" | sort | tail -n 1)
-          test -n "$end"
-          echo "end=$end" >> "$GITHUB_OUTPUT"
-          echo "at=$(date -d "$end" +%s)" >> "$GITHUB_OUTPUT"
-      - uses: actions/checkout@v6
-        with:
-          ref: master
-          fetch-depth: 500
+          TRIGGER: ${{ github.event.workflow_run.head_branch == 'master' && github.event.workflow_run.id || '' }}
+        run: node scripts/last-check.mjs
       - name: Its results
         if: ${{ !inputs.drill }}
         env:
           END: ${{ steps.check.outputs.end }}
         run: |
-          rev=$(git rev-list -1 --first-parent --before="$END" HEAD)
+          git fetch -q origin master
+          rev=$(git rev-list -1 --first-parent --before="$END" FETCH_HEAD)
           test -n "$rev"
           git checkout "$rev" -- history
-      - uses: actions/setup-node@v5
-        with:
-          node-version: 22
       # the rules and the guard are tested before every run: an untested change never reaches the page
       - name: Rules and guard (offline tests)
         run: node --test test/*.test.mjs
