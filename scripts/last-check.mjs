@@ -28,12 +28,15 @@ export async function lastCheck(get, trigger) {
   const latestEnd = async (ids) => Math.max(0, ...await Promise.all(ids.map(async (id) => checkEnd((await get(`/actions/runs/${id}/attempts/1/jobs`)).jobs))))
   // No status filter: GitHub filters by the latest attempt. After a long run of failed checks the recent page holds
   // no success, so older pages are read until one does: the hourly sync can still post "still working on it" and
-  // retry a failed action.
+  // retry a failed action. One page beyond that one is read too: pages are in creation order, so a check that
+  // ended later can sit just past the boundary.
   let listed = 0
-  for (let page = 1; !listed && page <= PAGES; page++) {
+  for (let page = 1; page <= PAGES; page++) {
     const { workflow_runs: runs } = await get(`/actions/workflows/uptime.yml/runs?branch=master&per_page=${RECENT}&page=${page}`)
-    if (!runs.length) break
-    listed = await latestEnd(runs.map((r) => String(r.id)))
+    const found = listed
+    // a run that was never re-run and did not succeed needs no look at its jobs (API allowance in a long outage)
+    listed = Math.max(listed, await latestEnd(runs.filter((r) => r.run_attempt > 1 || r.conclusion === 'success').map((r) => String(r.id))))
+    if (found || !runs.length) break
   }
   // the triggering run is compared with what the list holds; an old one never stands in for it
   const end = Math.max(listed, trigger ? await latestEnd([String(trigger)]) : 0)
