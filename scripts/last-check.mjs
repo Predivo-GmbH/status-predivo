@@ -40,7 +40,7 @@ export async function lastCheck(get, trigger) {
   }
   // the triggering run is compared with what the list holds; an old one never stands in for it
   const end = Math.max(listed, trigger ? await latestEnd([String(trigger)]) : 0)
-  // 0 = no check found: the sync then counts nothing, and still posts overdue updates and retries failed actions
+  if (!end) throw new Error('no successful Uptime CI check found')
   return end
 }
 
@@ -54,9 +54,7 @@ async function get(path) {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const at = await lastCheck(get, process.env.TRIGGER)
-  if (!at) console.log('::warning::no successful Uptime CI check found: nothing is counted')
-  // without a check, history/ is read as it is now
-  const out = `end=${new Date(at ? at * 1000 : Date.now()).toISOString()}\nat=${at}\n`
+  const out = `end=${new Date(at * 1000).toISOString()}\nat=${at}\n`
   console.log(out.trim())
   if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, out)
 }

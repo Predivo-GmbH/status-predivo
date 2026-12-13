@@ -58,6 +58,6 @@ test('a re-run run is judged by its first attempt, whatever the list says now', 
   assert.equal(await lastCheck(get), at('09:00:00'))
 })
 
-test('without any successful check there is no mark', async () => {
-  assert.equal(await lastCheck(api([1], { 1: [job('09:00:00', 'failure')] })), 0)
+test('no successful check stops the sync', async () => {
+  await assert.rejects(lastCheck(api([1], { 1: [job('09:00:00', 'failure')] })), /no successful/)
 })

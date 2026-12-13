@@ -41,22 +41,15 @@ export function contentFailure(slug, verdict, code, cfg) {
  * @param {object} verdicts   { [slug]: 'up' | 'down' | 'degraded' }   (Upptime, this run)
  * @param {string} now        ISO time of this run
  * @param {object} [opts]     { content: { [slug]: true } } - this run's failure of slug is a content failure
- *                            { check: number } - when the Uptime CI run that produced the verdicts ended; 0 = no check
+ *                            { check: number } - when the Uptime CI run that produced the verdicts ended
  * @returns {{ state: object, actions: object[] }}
  */
 export function decide(state, verdicts, now, opts = {}) {
   const next = structuredClone(state || {})
   const actions = []
   const failingSlugs = Object.entries(verdicts).filter(([, v]) => v !== 'up').map(([k]) => k)
-  for (let [slug, verdict] of Object.entries(verdicts)) {
+  for (const [slug, verdict] of Object.entries(verdicts)) {
     const known = !!next[slug]
-    // NO CHECK (check 0): history/ is unconfirmed, so only what earlier checks confirmed is acted on (overdue
-    // updates, retries). Nothing is recorded for a new service, and a held content failure stays held.
-    if (opts.check === 0) {
-      const s = next[slug]
-      if (!s || s.held) continue
-      verdict = s.down > 0 ? s.incident?.kind || (verdict === 'up' ? 'down' : verdict) : 'up'
-    }
     if (!COMPONENT[verdict]) throw new Error(`unknown verdict "${verdict}" for ${slug}`)
     const s = next[slug] || (next[slug] = { down: 0, up: 0, component: 'operational', incident: null, lastResolved: null })
     const failing = verdict !== 'up'
@@ -68,8 +61,7 @@ export function decide(state, verdicts, now, opts = {}) {
     if (opts.check && s.check > opts.check) continue
     // (a verdict that contradicts such a record's streak was certainly not counted yet)
     const contradicts = failing ? s.up > 0 : s.down > 0
-    // (check 0: there is no check behind these verdicts, so nothing is counted)
-    const counts = opts.check === undefined || (opts.check > 0 && (s.check ? opts.check > s.check : !known || contradicts))
+    const counts = !opts.check || (s.check ? opts.check > s.check : !known || contradicts)
     if (opts.check) s.check = opts.check
     if (failing) s.up = 0; else s.down = 0
     if (counts) { if (failing) s.down += 1; else s.up += 1 }
