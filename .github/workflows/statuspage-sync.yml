@@ -54,6 +54,11 @@ jobs:
         run: |
           git fetch -q origin master
           rev=$(git rev-list -1 --first-parent --before="$END" FETCH_HEAD)
+          # a check from before the 500 commits checked out: fetch the whole history
+          if [ -z "$rev" ]; then
+            git fetch -q --unshallow origin master
+            rev=$(git rev-list -1 --first-parent --before="$END" FETCH_HEAD)
+          fi
           test -n "$rev"
           git checkout "$rev" -- history
       # the rules and the guard are tested before every run: an untested change never reaches the page

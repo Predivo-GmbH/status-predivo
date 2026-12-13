@@ -10,6 +10,8 @@ import fs from 'fs'
 import { pathToFileURL } from 'url'
 
 export const RECENT = 8
+// how far back to look when the recent runs all failed: 50 pages are well over a day of checks
+export const PAGES = 50
 
 /** Pure: when the check of this first attempt ended (epoch seconds), or 0 if it did not succeed. */
 export function checkEnd(jobs) {
@@ -23,11 +25,18 @@ export function checkEnd(jobs) {
  * @param {string} [trigger]  id of the Uptime CI run that started this sync; the list may not show it yet
  */
 export async function lastCheck(get, trigger) {
-  const list = async (filter) => (await get(`/actions/workflows/uptime.yml/runs?branch=master&per_page=${RECENT}${filter}`)).workflow_runs.map((r) => String(r.id))
-  const latestEnd = async (ids) => Math.max(0, ...await Promise.all([...new Set(ids)].map(async (id) => checkEnd((await get(`/actions/runs/${id}/attempts/1/jobs`)).jobs))))
-  // after a long run of failed checks the recent runs hold none: take the last that succeeded, however old, so
-  // the hourly sync can still post "still working on it" and retry a failed action
-  const end = await latestEnd([...await list(''), ...(trigger ? [String(trigger)] : [])]) || await latestEnd(await list('&status=success'))
+  const latestEnd = async (ids) => Math.max(0, ...await Promise.all(ids.map(async (id) => checkEnd((await get(`/actions/runs/${id}/attempts/1/jobs`)).jobs))))
+  // No status filter: GitHub filters by the latest attempt. After a long run of failed checks the recent page holds
+  // no success, so older pages are read until one does: the hourly sync can still post "still working on it" and
+  // retry a failed action.
+  let listed = 0
+  for (let page = 1; !listed && page <= PAGES; page++) {
+    const { workflow_runs: runs } = await get(`/actions/workflows/uptime.yml/runs?branch=master&per_page=${RECENT}&page=${page}`)
+    if (!runs.length) break
+    listed = await latestEnd(runs.map((r) => String(r.id)))
+  }
+  // the triggering run is compared with what the list holds; an old one never stands in for it
+  const end = Math.max(listed, trigger ? await latestEnd([String(trigger)]) : 0)
   if (!end) throw new Error('no successful Uptime CI check found')
   return end
 }

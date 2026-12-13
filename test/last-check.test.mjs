@@ -1,13 +1,16 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { lastCheck, checkEnd } from '../scripts/last-check.mjs'
+import { lastCheck, checkEnd, RECENT } from '../scripts/last-check.mjs'
 
 const job = (time, conclusion = 'success') => ({ conclusion, steps: [{ completed_at: `2026-12-13T${time}Z` }, { completed_at: null }] })
 const at = (time) => Date.parse(`2026-12-13T${time}Z`) / 1000
 
 // listed: run ids as GitHub lists them (newest created first); attempts: the first-attempt jobs of each
 const api = (listed, attempts) => async (path) => {
-  if (path.includes('/workflows/')) return { workflow_runs: listed.map((id) => ({ id })) }
+  if (path.includes('/workflows/')) {
+    const page = Number(path.match(/&page=(\d+)/)[1])
+    return { workflow_runs: listed.slice((page - 1) * RECENT, page * RECENT).map((id) => ({ id })) }
+  }
   return { jobs: attempts[path.match(/runs\/(\d+)\/attempts\/1\/jobs/)[1]] }
 }
 
@@ -32,11 +35,13 @@ test('a first attempt that failed or is still running is no check', async () => 
   assert.equal(checkEnd([job('09:05:00', null)]), 0)
 })
 
-test('after many failed checks the last successful one is still found', async () => {
-  const recent = api([3, 2], { 2: [job('09:05:00', 'failure')], 3: [job('09:10:00', 'failure')] })
-  const older = api([1], { 1: [job('08:00:00')] })
-  const get = (path) => (path.includes('status=success') || path.includes('runs/1/') ? older : recent)(path)
+test('after many failed checks the last successful one is still found, and an old trigger does not hide it', async () => {
+  const failed = Array.from({ length: RECENT }, (_, i) => 10 + i)
+  const attempts = { 1: [job('07:00:00')], 2: [job('08:00:00')] }
+  for (const id of failed) attempts[id] = [job('09:00:00', 'failure')]
+  const get = api([...failed, 2, 1], attempts)
   assert.equal(await lastCheck(get), at('08:00:00'))
+  assert.equal(await lastCheck(get, '1'), at('08:00:00'))
 })
 
 test('no successful check stops the sync', async () => {
