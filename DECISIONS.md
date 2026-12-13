@@ -1,6 +1,6 @@
 # Decisions
 ## 2026-12-13 - one Uptime result counts once
 
-- Chosen: only the sync started by a successful Uptime CI run counts a check; any sync counts again after 30 uncounted minutes (lost triggers), and the triggered sync within 5 minutes of such a count counts nothing.
-- Alternatives: remember the Uptime run id (rejected in review: the id is not bound to the files read, reruns keep it, the lookup can fail); drop the hourly schedule (loses the safety net); a minimum gap between counts (Uptime runs 7-10 minutes apart, too close to tell apart).
+- Chosen: every sync asks when the last successful Uptime CI run ended, reads history/ as of that moment, and counts that check once.
+- Alternatives, rejected in review: the run id alone (not bound to the files read); counting only the sync Uptime CI triggers, with a safety net (a delayed sync reads the next run's result; more guards on guards); a minimum time between counts (runs are 7-10 minutes apart, too close to tell apart).
 - Not changed: a check that times out takes 5 minutes per service, so one Uptime run of a full outage lasts about 20 minutes.

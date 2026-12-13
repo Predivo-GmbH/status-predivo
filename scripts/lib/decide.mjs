@@ -22,11 +22,6 @@ export const SILENCE_MIN = 60
 // second service on the page fails at the same time (then it is real, e.g. a host error page everywhere).
 // While held, the state carries `held`; production-monitor turns that into an urgent board row.
 export const CONTENT_HOLD_MIN = 30
-// The safety net: when no sync has counted a check for this long (the triggers after Uptime CI are lost),
-// any sync counts again.
-export const UNCOUNTED_MIN = 30
-// ...and the Uptime-triggered sync that arrives right after such a count reads the same result: it counts nothing.
-export const NET_ECHO_MIN = 5
 const COMPONENT = { up: 'operational', degraded: 'degraded_performance', down: 'major_outage' }
 
 const minutes = (a, b) => (new Date(a) - new Date(b)) / 60000
@@ -46,8 +41,7 @@ export function contentFailure(slug, verdict, code, cfg) {
  * @param {object} verdicts   { [slug]: 'up' | 'down' | 'degraded' }   (Upptime, this run)
  * @param {string} now        ISO time of this run
  * @param {object} [opts]     { content: { [slug]: true } } - this run's failure of slug is a content failure
- *                            { fresh: false } - this sync was NOT started by a finished Uptime CI run, so it
- *                            counts no check (13.12.2026: see below)
+ *                            { check: number } - when the Uptime CI run that produced the verdicts ended
  * @returns {{ state: object, actions: object[] }}
  */
 export function decide(state, verdicts, now, opts = {}) {
@@ -55,22 +49,17 @@ export function decide(state, verdicts, now, opts = {}) {
   const actions = []
   const failingSlugs = Object.entries(verdicts).filter(([, v]) => v !== 'up').map(([k]) => k)
   for (const [slug, verdict] of Object.entries(verdicts)) {
+    const known = !!next[slug]
     if (!COMPONENT[verdict]) throw new Error(`unknown verdict "${verdict}" for ${slug}`)
     const s = next[slug] || (next[slug] = { down: 0, up: 0, component: 'operational', incident: null, lastResolved: null })
     const failing = verdict !== 'up'
-    // ONE CHECK COUNTS ONCE (13.12.2026). The sync also runs on its hourly schedule, and two syncs read the
-    // same Upptime result 20 s apart: one failed check counted as "2 in a row", four incidents opened and
-    // subscribers were emailed about services that had already answered again. Only the sync that a
-    // finished Uptime CI run starts counts; the time rules (still-working line, content hold) run always.
-    // A changed verdict always ends the opposite streak, counted or not.
-    const net = opts.fresh === false && (!s.countedAt || minutes(now, s.countedAt) >= UNCOUNTED_MIN)
-    const counts = opts.fresh === false ? net : !(s.netAt && minutes(now, s.netAt) < NET_ECHO_MIN)
-    if (failing) s.up = 0; else s.down = 0
-    if (counts) {
-      s.countedAt = now
-      if (net) s.netAt = now; else delete s.netAt
-      if (failing) s.down += 1; else s.up += 1
-    }
+    // ONE CHECK COUNTS ONCE (13.12.2026). Several syncs can read the same Upptime result (the hourly schedule
+    // 20 s after the run's own sync): one failed check counted as "2 in a row", four incidents opened and
+    // subscribers were emailed about services that had already answered again. A record written before this
+    // rule carries no check: what it reads first it may already have counted, so it only takes over the mark.
+    const counts = !opts.check || (s.check ? opts.check > s.check : !known)
+    if (opts.check) s.check = Math.max(opts.check, s.check || 0)
+    if (counts) { if (failing) { s.down += 1; s.up = 0 } else { s.up += 1; s.down = 0 } }
 
     // what the service should show: red only after OPEN_AFTER failures, green on the first good check
     let wantComponent = s.component
@@ -130,7 +119,5 @@ export function decide(state, verdicts, now, opts = {}) {
  */
 export function undoAction(before, after) {
   if (!before) return undefined
-  const kept = structuredClone(before)
-  for (const k of ['down', 'up', 'countedAt', 'netAt']) if (after?.[k] !== undefined) kept[k] = after[k]
-  return kept
+  return { ...structuredClone(before), down: after.down, up: after.up, ...(after.check && { check: after.check }) }
 }

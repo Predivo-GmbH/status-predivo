@@ -108,9 +108,10 @@ async function run() {
 
   const now = new Date().toISOString()
   const content = Object.fromEntries(Object.entries(verdicts).filter(([slug, v]) => contentFailure(slug, v, lastCode(slug), cfg)).map(([slug]) => [slug, true]))
-  // false on the schedule, a manual start and after a failed Uptime run: those bring no new check
-  const fresh = process.env.FRESH_CHECK !== 'false'
-  const { state: next, actions } = decide(state, verdicts, now, { content, fresh })
+  // when the check behind these verdicts ended; the workflow pins history/ to that moment
+  const check = Number(process.env.CHECK_AT) || undefined
+  if (!check && !DRY) throw new Error('CHECK_AT is missing: without it one check could be counted twice')
+  const { state: next, actions } = decide(state, verdicts, now, { content, check })
   console.log(`verdicts: ${Object.entries(verdicts).map(([k, v]) => `${k}=${v}`).join(', ')} | actions: ${actions.map((a) => `${a.type}:${a.slug}`).join(', ') || 'none'}`)
   // Save what was done even when an action fails halfway: otherwise the next run would not know an
   // incident is already open and would open a second one.
