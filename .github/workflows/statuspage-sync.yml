@@ -38,8 +38,11 @@ jobs:
         if: ${{ !inputs.drill }}
         env:
           GH_TOKEN: ${{ github.token }}
+          # the run that started this sync: a re-run of an old one is not among the newest runs listed
+          TRIGGER: ${{ github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'master' && github.event.workflow_run.updated_at || '' }}
         run: |
           end=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/uptime.yml/runs?branch=master&status=success&per_page=20" --jq '[.workflow_runs[].updated_at] | max // empty')
+          end=$(printf '%s\n' "$end" "$TRIGGER" | sort | tail -n 1)
           test -n "$end"
           echo "end=$end" >> "$GITHUB_OUTPUT"
           echo "at=$(date -d "$end" +%s)" >> "$GITHUB_OUTPUT"
