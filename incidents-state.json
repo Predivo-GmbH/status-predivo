@@ -1,43 +1,57 @@
 {
   "website": {
-    "down": 1,
+    "down": 2,
     "up": 0,
-    "component": "operational",
-    "incident": null,
-    "lastResolved": {
-      "id": "3yk4q00gf727",
-      "at": "2026-11-24T22:26:10.703Z"
-    }
+    "component": "major_outage",
+    "incident": {
+      "id": "708srzr0j3tl",
+      "status": "investigating",
+      "kind": "down",
+      "lastPostAt": "2026-12-13T09:29:48.372Z"
+    },
+    "lastResolved": null
   },
   "client-portal": {
-    "down": 1,
+    "down": 2,
     "up": 0,
-    "component": "operational",
-    "incident": null,
-    "lastResolved": {
-      "id": "vpx3fyksh63z",
-      "at": "2026-12-11T07:54:57.500Z"
-    }
+    "component": "major_outage",
+    "incident": {
+      "id": "7639w8m4xym3",
+      "status": "investigating",
+      "kind": "down",
+      "lastPostAt": "2026-12-13T09:29:48.372Z"
+    },
+    "lastResolved": null
   },
   "contact-form": {
-    "down": 1,
+    "down": 2,
     "up": 0,
-    "component": "operational",
-    "incident": null,
+    "component": "major_outage",
+    "incident": {
+      "id": "mrm0ml2mmtg8",
+      "status": "investigating",
+      "kind": "down",
+      "lastPostAt": "2026-12-13T09:29:48.372Z"
+    },
     "lastResolved": null
   },
   "client-portal-signin": {
     "down": 0,
-    "up": 9678,
+    "up": 9679,
     "component": "operational",
     "incident": null,
     "lastResolved": null
   },
   "email": {
-    "down": 1,
+    "down": 2,
     "up": 0,
-    "component": "operational",
-    "incident": null,
+    "component": "major_outage",
+    "incident": {
+      "id": "gdx4c9mcyzsb",
+      "status": "investigating",
+      "kind": "down",
+      "lastPostAt": "2026-12-13T09:29:48.372Z"
+    },
     "lastResolved": null
   }
 }
