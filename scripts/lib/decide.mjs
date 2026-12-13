@@ -59,7 +59,9 @@ export function decide(state, verdicts, now, opts = {}) {
     // rule carries no check: what it reads first it may already have counted, so it only takes over the mark.
     // Results older than the ones already counted change nothing.
     if (opts.check && s.check > opts.check) continue
-    const counts = !opts.check || (s.check ? opts.check > s.check : !known)
+    // (a verdict that contradicts such a record's streak was certainly not counted yet)
+    const contradicts = failing ? s.up > 0 : s.down > 0
+    const counts = !opts.check || (s.check ? opts.check > s.check : !known || contradicts)
     if (opts.check) s.check = opts.check
     if (failing) s.up = 0; else s.down = 0
     if (counts) { if (failing) s.down += 1; else s.up += 1 }

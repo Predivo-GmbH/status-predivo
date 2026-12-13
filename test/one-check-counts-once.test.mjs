@@ -38,6 +38,12 @@ test('results older than the ones counted change nothing', () => {
   assert.deepEqual(b.state, a.state)
 })
 
+test('a new verdict counts even while taking over the mark', () => {
+  const old = { email: { down: 0, up: 5, component: 'operational', incident: null, lastResolved: null } }
+  const a = decide(old, { email: 'down' }, T(0), { check: 100 })
+  assert.deepEqual(types(decide(a.state, { email: 'down' }, T(5), { check: 101 })), ['open'])
+})
+
 test('a repeated read still posts the "still working" line', () => {
   let s = decide({}, { email: 'down' }, T(0), { check: 1 }).state
   s = decide(s, { email: 'down' }, T(5), { check: 2 }).state

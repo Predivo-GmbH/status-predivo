@@ -35,10 +35,11 @@ jobs:
       # exactly as it stood when that run ended. Asked before the checkout, so the checkout contains it.
       - name: The last finished check
         id: check
+        if: ${{ !inputs.drill }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          end=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/uptime.yml/runs?branch=master&status=success&per_page=1" --jq '.workflow_runs[0].updated_at // empty')
+          end=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/uptime.yml/runs?branch=master&status=success&per_page=20" --jq '[.workflow_runs[].updated_at] | max // empty')
           test -n "$end"
           echo "end=$end" >> "$GITHUB_OUTPUT"
           echo "at=$(date -d "$end" +%s)" >> "$GITHUB_OUTPUT"
@@ -47,10 +48,11 @@ jobs:
           ref: master
           fetch-depth: 500
       - name: Its results
+        if: ${{ !inputs.drill }}
         env:
           END: ${{ steps.check.outputs.end }}
         run: |
-          rev=$(git rev-list -1 --before="$END" HEAD)
+          rev=$(git rev-list -1 --first-parent --before="$END" HEAD)
           test -n "$rev"
           git checkout "$rev" -- history
       - uses: actions/setup-node@v5
