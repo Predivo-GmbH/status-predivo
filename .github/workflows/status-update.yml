@@ -16,7 +16,7 @@ on:
       slug:
         description: "Service"
         type: choice
-        options: [website, client-portal, contact-form, client-portal-signin, email]
+        options: [website, client-portal]
         default: website
       stage:
         description: "healing | identified | update | monitoring | review"

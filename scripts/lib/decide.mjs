@@ -57,9 +57,12 @@ export function decide(state, verdicts, now, opts = {}) {
     // 20 s after the run's own sync): one failed check counted as "2 in a row", four incidents opened and
     // subscribers were emailed about services that had already answered again. A record written before this
     // rule carries no check: what it reads first it may already have counted, so it only takes over the mark.
+    // Results older than the ones already counted change nothing.
+    if (opts.check && s.check > opts.check) continue
     const counts = !opts.check || (s.check ? opts.check > s.check : !known)
-    if (opts.check) s.check = Math.max(opts.check, s.check || 0)
-    if (counts) { if (failing) { s.down += 1; s.up = 0 } else { s.up += 1; s.down = 0 } }
+    if (opts.check) s.check = opts.check
+    if (failing) s.up = 0; else s.down = 0
+    if (counts) { if (failing) s.down += 1; else s.up += 1 }
 
     // what the service should show: red only after OPEN_AFTER failures, green on the first good check
     let wantComponent = s.component
