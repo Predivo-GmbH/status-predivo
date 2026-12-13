@@ -41,7 +41,7 @@ export function contentFailure(slug, verdict, code, cfg) {
  * @param {object} verdicts   { [slug]: 'up' | 'down' | 'degraded' }   (Upptime, this run)
  * @param {string} now        ISO time of this run
  * @param {object} [opts]     { content: { [slug]: true } } - this run's failure of slug is a content failure
- *                            { check: number } - id of the Uptime CI run that produced the verdicts (larger = later)
+ *                            { check: number } - when the Uptime CI run that produced the verdicts ended
  * @returns {{ state: object, actions: object[] }}
  */
 export function decide(state, verdicts, now, opts = {}) {
