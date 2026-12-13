@@ -48,8 +48,15 @@ export function decide(state, verdicts, now, opts = {}) {
   const next = structuredClone(state || {})
   const actions = []
   const failingSlugs = Object.entries(verdicts).filter(([, v]) => v !== 'up').map(([k]) => k)
-  for (const [slug, verdict] of Object.entries(verdicts)) {
+  for (let [slug, verdict] of Object.entries(verdicts)) {
     const known = !!next[slug]
+    // NO CHECK (check 0): history/ is unconfirmed, so only what earlier checks confirmed is acted on (overdue
+    // updates, retries). Nothing is recorded for a new service, and a held content failure stays held.
+    if (opts.check === 0) {
+      const s = next[slug]
+      if (!s || s.held) continue
+      verdict = s.down > 0 ? s.incident?.kind || (verdict === 'up' ? 'down' : verdict) : 'up'
+    }
     if (!COMPONENT[verdict]) throw new Error(`unknown verdict "${verdict}" for ${slug}`)
     const s = next[slug] || (next[slug] = { down: 0, up: 0, component: 'operational', incident: null, lastResolved: null })
     const failing = verdict !== 'up'
