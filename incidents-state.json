@@ -1,54 +1,54 @@
 {
   "website": {
-    "down": 1,
-    "up": 0,
+    "down": 0,
+    "up": 1,
     "component": "operational",
     "incident": null,
     "lastResolved": {
       "id": "708srzr0j3tl",
       "at": "2026-12-13T09:39:47.920Z"
     },
-    "check": 1797307559
+    "check": 1797307601
   },
   "client-portal": {
-    "down": 1,
-    "up": 0,
+    "down": 0,
+    "up": 1,
     "component": "operational",
     "incident": null,
     "lastResolved": {
       "id": "7639w8m4xym3",
       "at": "2026-12-13T09:39:47.920Z"
     },
-    "check": 1797307559
+    "check": 1797307601
   },
   "contact-form": {
-    "down": 1,
-    "up": 0,
+    "down": 0,
+    "up": 1,
     "component": "operational",
     "incident": null,
     "lastResolved": {
       "id": "mrm0ml2mmtg8",
       "at": "2026-12-13T09:39:47.920Z"
     },
-    "check": 1797307559
+    "check": 1797307601
   },
   "client-portal-signin": {
     "down": 0,
-    "up": 9925,
+    "up": 9926,
     "component": "operational",
     "incident": null,
     "lastResolved": null,
-    "check": 1797307559
+    "check": 1797307601
   },
   "email": {
-    "down": 1,
-    "up": 0,
+    "down": 0,
+    "up": 1,
     "component": "operational",
     "incident": null,
     "lastResolved": {
       "id": "gdx4c9mcyzsb",
       "at": "2026-12-13T09:39:47.920Z"
     },
-    "check": 1797307559
+    "check": 1797307601
   }
 }
