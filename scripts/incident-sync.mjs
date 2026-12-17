@@ -125,7 +125,8 @@ async function run() {
   // The older checks only count: no public action (decide.mjs). A streak is not carried across checks nobody read.
   // against the checks actually used: a plan that skips checks (a record without a mark) breaks the other streaks
   const used = planned.map((p) => p.check).filter(Boolean)
-  let counted = used.length ? breakGaps(state, used, cfg.components) : state
+  // (and a record without a mark, when the plan discarded checks it could not tell apart: decide.mjs breakGaps)
+  let counted = used.length ? breakGaps(state, used, cfg.components, read) : state
   for (const { check, replay, verdicts } of batch.filter((b) => b.replay)) {
     counted = decide(breakMissing(counted, verdicts, cfg.components, check), verdicts, now, { check, replay }).state
     console.log(`check ${new Date(check * 1000).toISOString()} (catch-up, counted only): ${Object.entries(verdicts).map(([k, v]) => `${k}=${v}`).join(', ')}`)

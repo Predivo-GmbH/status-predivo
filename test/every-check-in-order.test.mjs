@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import { checkEnds, lastCheck, oldestMark, RECENT } from '../scripts/last-check.mjs'
 import { decide, pickVerdicts, plan, breakGaps, breakMissing, OPEN_AFTER, CONTENT_HOLD_MIN } from '../scripts/lib/decide.mjs'
 
-const job = (time, conclusion = 'success') => ({ conclusion, steps: [{ completed_at: `2026-12-17T${time}Z` }] })
+const job = (time, conclusion = 'success') => ({ conclusion, steps: [{ name: 'Check endpoint status', completed_at: `2026-12-17T${time}Z` }] })
 const at = (time) => Date.parse(`2026-12-17T${time}Z`) / 1000
 const api = (listed, attempts) => async (path) => {
   if (path.includes('/workflows/')) {
@@ -167,4 +167,36 @@ test('breaking a streak also ends a content hold', () => {
   assert.equal(r.website.held, undefined)
   const g = breakGaps({ website: { down: 1, up: 0, check: 1, held: { since: 'x' } } }, [5, 7], { website: 'a' })
   assert.equal(g.website.held, undefined)
+})
+
+// Sixth Codex review of status-mitchind#32 (17.12.2026, head 466be099): three P2 findings.
+test('R6-1: a check is never marked by a step before the check (checkout time alone stops the sync)', async () => {
+  const early = { conclusion: 'success', steps: [{ name: 'Checkout', completed_at: '2026-12-17T07:20:00Z' }, { name: 'Check endpoint status', completed_at: null }] }
+  const get = api([2, 1], { 1: [job('07:21:00')], 2: [early] })
+  await assert.rejects(checkEnds(get), /no end time/)
+  const later = { conclusion: 'success', steps: [{ name: 'Checkout', completed_at: '2026-12-17T07:20:00Z' }, { name: 'Check endpoint status', completed_at: '2026-12-17T07:26:00Z' }, { name: 'Post Checkout', completed_at: '2026-12-17T07:26:05Z' }] }
+  assert.deepEqual(await checkEnds(api([2, 1], { 1: [job('07:21:00')], 2: [later] })), [at('07:21:00'), at('07:26:05')])
+})
+
+test('R6-2: a run listed as a successful first attempt whose job data names no successful job stops the sync', async () => {
+  const get = async (path) => {
+    if (path.includes('/workflows/')) return { workflow_runs: [{ id: 2, run_attempt: 1, conclusion: 'success' }, { id: 1, run_attempt: 1, conclusion: 'success' }] }
+    return { jobs: path.includes('/runs/2/') ? [{ conclusion: null, steps: [] }] : [job('07:21:00')] }
+  }
+  await assert.rejects(checkEnds(get), /no end time/)
+})
+
+test('R6-3: a legacy record does not carry its streak or hold across checks the plan discards', () => {
+  const components = { website: 'a' }
+  const state = { website: { down: 2, up: 0, component: 'operational', incident: null, lastResolved: null, held: { since: '2026-12-17T10:00:00Z' } } }
+  const read = [at('10:10:00'), at('10:35:00')] // 10:10 a recovery, 10:35 a content failure
+  const planned = plan(state, read, '2026-12-17T10:36:00Z', components)
+  assert.deepEqual(planned.map((p) => p.check), [at('10:35:00')])
+  const counted = breakGaps(state, planned.map((p) => p.check), components, read)
+  assert.deepEqual([counted.website.down, counted.website.up, counted.website.held, counted.website.check], [0, 0, undefined, at('10:10:00')])
+  const r = decide(counted, { website: 'down' }, '2026-12-17T10:36:00Z', { check: at('10:35:00'), content: { website: true } })
+  assert.equal(r.state.website.down, 1)
+  assert.ok(!r.actions.some((a) => a.type === 'open' || a.type === 'reopen'), JSON.stringify(r.actions))
+  // without discarded checks a legacy record is left as it is
+  assert.deepEqual(breakGaps(state, [at('10:35:00')], components, [at('10:35:00')]), state)
 })

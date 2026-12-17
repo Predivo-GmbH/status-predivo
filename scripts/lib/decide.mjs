@@ -150,16 +150,23 @@ export function plan(state, ats, now, components) {
  * batch: a mapped service whose stored mark is older than the batch's first check and not in the list (the
  * history between them was not read: too many pages, or the state could not be read when listing) starts its
  * streaks again. Within a batch: a catch-up snapshot with no verdict for a service does the same.
+ * A record without a mark, when plan() discarded older checks it read (sixth Codex review: a recovery among them
+ * was lost and a held content failure opened at once), starts again too: its streaks and hold go, and its mark
+ * moves to the newest discarded check, so the latest check counts once on a clean streak.
  * Starting again only ever delays a change of state by a few checks; it never opens or closes anything.
+ * @param {number[]} [read]  every check read, including the ones plan() discarded
  * @returns {object} a new state
  */
-export function breakGaps(state, ats, components) {
+export function breakGaps(state, ats, components, read) {
   const next = structuredClone(state || {})
   const listed = new Set((ats || []).filter(Boolean))
   const first = Math.min(...listed)
+  const skipped = (read || []).filter((c) => c && c < first)
+  const lastSkipped = skipped.length ? Math.max(...skipped) : 0
   for (const [slug, s] of Object.entries(next)) {
     if (components && !components[slug]) continue
     if (s.check && s.check < first && !listed.has(s.check)) { s.down = 0; s.up = 0; delete s.held }
+    else if (!s.check && lastSkipped) { s.down = 0; s.up = 0; delete s.held; s.check = lastSkipped }
   }
   return next
 }

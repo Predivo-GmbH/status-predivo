@@ -19,10 +19,18 @@ export const RECENT = 8
 // how far back to look when the recent runs all failed: 50 pages are well over a day of checks
 export const PAGES = 50
 
-/** Pure: when the check of this first attempt ended (epoch seconds), or 0 if it did not succeed. */
+// The step of uptime.yml that runs the check and commits history/. Only its end and the ends of the steps after it
+// mark a check (17.12.2026, sixth Codex review of status-mitchind#32): an earlier step's time (checkout) would pin
+// history/ to before the check committed its result.
+export const CHECK_STEP = 'Check endpoint status'
+
+/** Pure: when the check of this first attempt ended (epoch seconds), or 0 if it did not succeed or has no usable end. */
 export function checkEnd(jobs) {
-  const ends = (jobs || []).filter((j) => j.conclusion === 'success')
-    .flatMap((j) => (j.steps || []).map((s) => Date.parse(s.completed_at) || 0))
+  const ends = (jobs || []).filter((j) => j.conclusion === 'success').flatMap((j) => {
+    const steps = j.steps || []
+    const from = steps.findIndex((s) => s.name === CHECK_STEP)
+    return from < 0 ? [] : steps.slice(from).map((s) => Date.parse(s.completed_at) || 0)
+  })
   return Math.floor(Math.max(0, ...ends) / 1000)
 }
 
@@ -34,13 +42,16 @@ export function checkEnd(jobs) {
  *                            so missed syncs are caught up check by check (bounded by PAGES); older checks are dropped
  */
 export async function checkEnds(get, trigger, since = 0) {
-  // a successful first attempt with no usable end time stops the sync: dropping it could hide a recovery
-  const endsOf = async (ids) => (await Promise.all(ids.map(async (id) => {
+  // a successful first attempt with no usable end time stops the sync: dropping it could hide a recovery.
+  // `success` is a first attempt the runs list already shows as successful: its job data must then name the end,
+  // or the sync stops and the next one reads it again (sixth Codex review: such a run was silently dropped)
+  const endsOf = async (runs) => (await Promise.all(runs.map(async ({ id, success }) => {
     const { jobs } = await get(`/actions/runs/${id}/attempts/1/jobs`)
     const end = checkEnd(jobs)
-    if (!end && (jobs || []).some((j) => j.conclusion === 'success')) throw new Error(`Uptime CI run ${id} succeeded but has no end time`)
+    if (!end && (success || (jobs || []).some((j) => j.conclusion === 'success'))) throw new Error(`Uptime CI run ${id} succeeded but has no end time`)
     return end
   }))).filter(Boolean)
+  const listedRun = (r) => ({ id: String(r.id), success: r.run_attempt === 1 && r.conclusion === 'success' })
   // No status filter: GitHub filters by the latest attempt. After a long run of failed checks the recent page holds
   // no success, so older pages are read until one does: the hourly sync can still post "still working on it" and
   // retry a failed action. One page beyond that one is read too: pages are in creation order, so a check that
@@ -50,11 +61,11 @@ export async function checkEnds(get, trigger, since = 0) {
     const covered = ends.size > 0 && (!since || Math.min(...ends) <= since)
     const { workflow_runs: runs } = await get(`/actions/workflows/uptime.yml/runs?branch=master&per_page=${RECENT}&page=${page}`)
     // a run that was never re-run and did not succeed needs no look at its jobs (API allowance in a long outage)
-    for (const end of await endsOf(runs.filter((r) => r.run_attempt > 1 || r.conclusion === 'success').map((r) => String(r.id)))) ends.add(end)
+    for (const end of await endsOf(runs.filter((r) => r.run_attempt > 1 || r.conclusion === 'success').map(listedRun))) ends.add(end)
     if (covered || !runs.length) break
   }
   // the triggering run is added to what the list holds; an old one never stands in for a newer check
-  if (trigger) for (const end of await endsOf([String(trigger)])) ends.add(end)
+  if (trigger) for (const end of await endsOf([{ id: String(trigger), success: false }])) ends.add(end)
   if (!ends.size) throw new Error('no successful Uptime CI check found')
   const sorted = [...ends].sort((a, b) => a - b)
   // checks before the mark are counted already; the latest one always stays (the hourly safety net judges it)
