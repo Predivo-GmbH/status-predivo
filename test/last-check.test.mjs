@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { lastCheck, checkEnd, RECENT } from '../scripts/last-check.mjs'
 
-const job = (time, conclusion = 'success') => ({ conclusion, steps: [{ name: 'Checkout', completed_at: '2026-12-13T00:00:01Z' }, { name: 'Check endpoint status', completed_at: `2026-12-13T${time}Z` }, { completed_at: null }] })
+const job = (time, conclusion = 'success') => ({ conclusion, steps: [{ name: 'Checkout', completed_at: '2026-12-13T00:00:01Z' }, { name: 'Check endpoint status', completed_at: `2026-12-13T${time}Z` }] })
 const at = (time) => Date.parse(`2026-12-13T${time}Z`) / 1000
 
 // listed: run ids as GitHub lists them (newest created first); attempts: the first-attempt jobs of each

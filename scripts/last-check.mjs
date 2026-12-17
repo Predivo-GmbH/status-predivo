@@ -19,17 +19,22 @@ export const RECENT = 8
 // how far back to look when the recent runs all failed: 50 pages are well over a day of checks
 export const PAGES = 50
 
-// The step of uptime.yml that runs the check and commits history/. Only ITS end marks a check (17.12.2026, sixth
-// and seventh Codex reviews of status-mitchind#32): an earlier step's time (checkout) would pin history/ to before
-// the check committed its result, and a later step's time (post-checkout) can still be missing on one read and
-// present on the next, which would give the same check two marks.
+// The step of uptime.yml that runs the check and commits history/. A check is marked by the end of the last step
+// from this one on, as since 13.12 (so marks already stored stay the same), but only when every one of those steps
+// names its end (17.12.2026, Codex reviews 6 to 8 of status-mitchind#32): an earlier step's time (checkout) would
+// pin history/ to before the check committed its result, and a later step's time missing on one read and present
+// on the next would give the same check two marks. Incomplete step data gives no end, so the sync stops.
 export const CHECK_STEP = 'Check endpoint status'
 
 /** Pure: when the check of this first attempt ended (epoch seconds), or 0 if it did not succeed or has no usable end. */
 export function checkEnd(jobs) {
-  const ends = (jobs || []).filter((j) => j.conclusion === 'success')
-    .flatMap((j) => (j.steps || []).filter((s) => s.name === CHECK_STEP).map((s) => Date.parse(s.completed_at) || 0))
-  return Math.floor(Math.max(0, ...ends) / 1000)
+  const ends = (jobs || []).filter((j) => j.conclusion === 'success').map((j) => {
+    const steps = j.steps || []
+    const from = steps.findIndex((s) => s.name === CHECK_STEP)
+    const times = from < 0 ? [] : steps.slice(from).map((s) => Date.parse(s.completed_at) || 0)
+    return times.length && times.every(Boolean) ? Math.max(...times) : 0
+  })
+  return ends.every(Boolean) ? Math.floor(Math.max(0, ...ends) / 1000) : 0
 }
 
 /**
@@ -52,7 +57,8 @@ export async function checkEnds(get, trigger, since = 0, triggerSuccess = false)
     if (!end && (success || (jobs || []).some((j) => j.conclusion === 'success'))) throw new Error(`Uptime CI run ${id} succeeded but has no end time`)
     return end
   }))).filter(Boolean)
-  const listedRun = (r) => ({ id: String(r.id), success: r.run_attempt === 1 && r.conclusion === 'success' })
+  // the trigger's known success holds even when the list already shows a later attempt of it (eighth Codex review)
+  const listedRun = (r) => ({ id: String(r.id), success: (r.run_attempt === 1 && r.conclusion === 'success') || (!!triggerSuccess && String(r.id) === String(trigger)) })
   // No status filter: GitHub filters by the latest attempt. After a long run of failed checks the recent page holds
   // no success, so older pages are read until one does: the hourly sync can still post "still working on it" and
   // retry a failed action. One page beyond that one is read too: pages are in creation order, so a check that

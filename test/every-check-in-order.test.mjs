@@ -175,8 +175,19 @@ test('R6-1: a check is never marked by a step before the check (checkout time al
   const get = api([2, 1], { 1: [job('07:21:00')], 2: [early] })
   await assert.rejects(checkEnds(get), /no end time/)
   const later = { conclusion: 'success', steps: [{ name: 'Checkout', completed_at: '2026-12-17T07:20:00Z' }, { name: 'Check endpoint status', completed_at: '2026-12-17T07:26:00Z' }, { name: 'Post Checkout', completed_at: '2026-12-17T07:26:05Z' }] }
-  // the check step's own end, never a later step's (that one can be missing on one read and present on the next)
-  assert.deepEqual(await checkEnds(api([2, 1], { 1: [job('07:21:00')], 2: [later] })), [at('07:21:00'), at('07:26:00')])
+  // the last step from the check step on, as since 13.12 (stored marks stay the same)
+  assert.deepEqual(await checkEnds(api([2, 1], { 1: [job('07:21:00')], 2: [later] })), [at('07:21:00'), at('07:26:05')])
+  // a later step without its end yet: no end, the sync stops (the next read would give the same check a new mark)
+  const partial = { conclusion: 'success', steps: [{ name: 'Check endpoint status', completed_at: '2026-12-17T07:26:00Z' }, { name: 'Post Checkout', completed_at: null }] }
+  await assert.rejects(checkEnds(api([2, 1], { 1: [job('07:21:00')], 2: [partial] })), /no end time/)
+})
+
+test('R8-1: the trigger known as a successful first attempt keeps that when the list shows a later attempt', async () => {
+  const get = async (path) => {
+    if (path.includes('/workflows/')) return { workflow_runs: [{ id: 9, run_attempt: 2, conclusion: 'success' }, { id: 1, run_attempt: 1, conclusion: 'success' }] }
+    return { jobs: path.includes('/runs/9/') ? [] : [job('07:21:00')] }
+  }
+  await assert.rejects(checkEnds(get, '9', 0, true), /no end time/)
 })
 
 // Seventh Codex review (17.12.2026, head f6d3fec0).

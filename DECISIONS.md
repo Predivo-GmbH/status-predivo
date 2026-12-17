@@ -34,3 +34,9 @@ Chosen: (1) each Uptime CI run is read once per sync (a run id already read, e.g
 Alternatives: (1) store the run id next to the end time in the state (rejected: a new state field and a migration, when the check step's end is already fixed once the job has concluded). (3) explicitly break the streak at the gap instead of leaving the old trigger out (rejected: more code for the same effect, breakGaps() already resets a mark that is older than the first listed check).
 Marks stored before this change were the end of the job's last step, a few seconds after the check step: at the first sync after merging, one streak can start again once (only delays a change of state, never opens or closes anything).
 Whose: technical, settled.
+
+## 2026-12-17 Eighth Codex review: mark kept as since 13.12, trigger success kept (two findings still open)
+Chosen: a check is again marked by the end of the last step from "Check endpoint status" on (the 13.12 definition, so marks already stored in status-predivo stay valid and the hourly retry keeps working), but only when every one of those steps names its end; otherwise the sync stops. The trigger's known success now also holds when the runs list already shows a later attempt of it.
+Alternatives: keep the check-step-only mark and migrate stored marks (rejected: needs to recognise old marks of the same job; a stored mark a few seconds later than the new one made decide() skip the latest check until a new successful one arrived).
+Still open after this commit (Codex round 8, not fixed yet): (a) a run the list still shows as pending can be skipped while a newer check advances the mark past it; (b) failures that ended before an operator resolved the incident can still count toward reopening it.
+Whose: technical, settled.
