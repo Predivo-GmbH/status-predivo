@@ -242,6 +242,8 @@ test('R7-3: a re-run trigger older than every listed check is left out (it would
     return { jobs: path.includes('/runs/402/') ? [job('12:00:00')] : [job('07:00:00')] }
   }
   assert.deepEqual(await checkEnds(get, '1', at('07:00:00')), [at('12:00:00')])
+  // with its run number too: left out before its predecessor is asked for (eleventh Codex review)
+  assert.deepEqual(await checkEnds(get, '1', at('07:00:00'), true, 5), [at('12:00:00')])
 })
 
 test('R7-4: a service without a component id gives no verdict', () => {
@@ -385,4 +387,56 @@ test('R10-5: a stored streak the check\'s own file contradicts at the mark resta
   // the same verdict as the stored streak changes nothing
   const same = decide(state, { website: 'down' }, '2026-12-17T07:05:00Z', { check: 100, replay: true }).state
   assert.equal(same.website.down, 1)
+})
+
+// Eleventh Codex review (17.12.2026, heads 65141150 / 342fb2a1 / b0cc634f).
+const numbered = (runs, ends) => async (path) => path.includes('/workflows/')
+  ? { workflow_runs: runs.map((n) => ({ id: n, run_number: n, run_attempt: 1, conclusion: 'success' })) }
+  : { jobs: [job(ends[path.match(/runs\/(\d+)\//)[1]])] }
+
+test('R11-1: across a missing run only the latest check BY END is handed on (no open on two failures a recovery split)', async () => {
+  // mark at #9; #11 missing; #12 ended down at 07:26, #10 ended up at 07:31, #13 ended down at 07:36
+  const ends = { 9: '07:16:00', 10: '07:31:00', 12: '07:26:00', 13: '07:36:00' }
+  const info = {}
+  assert.deepEqual(await checkEnds(numbered([13, 12, 10, 9], ends), '', at('07:16:00'), false, 0, info), [at('07:36:00')])
+  assert.deepEqual(info.skipped, [at('07:16:00'), at('07:26:00'), at('07:31:00')])
+  const components = { website: 'c1' }
+  const state = { website: { down: 1, up: 0, component: 'operational', incident: null, lastResolved: null, check: at('07:16:00') } }
+  const counted = breakGaps(state, [at('07:36:00')], components, [at('07:36:00'), ...info.skipped])
+  const r = decide(counted, { website: 'down' }, '2026-12-17T07:37:00Z', { check: at('07:36:00') })
+  assert.equal(r.state.website.down, 1)
+  assert.ok(!r.actions.some((a) => a.type === 'open' || a.type === 'reopen'), JSON.stringify(r.actions))
+})
+
+test('R11-2: a missing run after the last success does not stop the hourly retry', async () => {
+  // #10 the last success, #11 on another branch, #12 failed
+  const get = async (path) => path.includes('/workflows/')
+    ? { workflow_runs: [{ id: 12, run_number: 12, run_attempt: 1, conclusion: 'failure' }, { id: 10, run_number: 10, run_attempt: 1, conclusion: 'success' }] }
+    : { jobs: [job('07:21:00')] }
+  assert.deepEqual(await checkEnds(get, '', at('07:21:00')), [at('07:21:00')])
+})
+
+test('R11-3: a record without a mark restarts past the checks a missing run left out', async () => {
+  const ends = { 9: '07:16:00', 10: '07:21:00', 12: '07:31:00' }
+  const info = {}
+  const ats = await checkEnds(numbered([12, 10, 9], ends), '', 0, false, 0, info)
+  assert.deepEqual(ats, [at('07:31:00')])
+  const components = { website: 'c1' }
+  const state = { website: { down: 2, up: 0, component: 'operational', incident: null, lastResolved: null, held: { since: '2026-12-17T07:00:00Z' } } }
+  const counted = breakGaps(state, ats, components, [...ats, ...info.skipped])
+  assert.deepEqual([counted.website.down, counted.website.up, counted.website.held, counted.website.check], [0, 0, undefined, at('07:21:00')])
+})
+
+test('R11-4: the mark re-read never counts a failure from before the resolution', () => {
+  const state = { website: { down: 0, up: 1, component: 'operational', incident: null, lastResolved: { id: 'i1', at: '2026-12-17T07:10:00Z' }, check: at('07:05:00') } }
+  const s = decide(state, { website: 'down' }, '2026-12-17T07:12:00Z', { check: at('07:05:00'), replay: true }).state
+  assert.equal(s.website.down, 0)
+  const r = decide(s, { website: 'down' }, '2026-12-17T07:16:00Z', { check: at('07:15:00') })
+  assert.equal(r.state.website.down, 1)
+  assert.ok(!r.actions.some((a) => a.type === 'open' || a.type === 'reopen'), JSON.stringify(r.actions))
+})
+
+test('R11-5: a trigger number without a trigger is not a run the list missed', async () => {
+  const ends = { 9: '07:16:00', 10: '07:21:00' }
+  assert.deepEqual(await checkEnds(numbered([10, 9], ends), '', at('07:16:00'), false, 12), [at('07:16:00'), at('07:21:00')])
 })

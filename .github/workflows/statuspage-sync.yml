@@ -50,7 +50,7 @@ jobs:
           TRIGGER: ${{ github.event.workflow_run.head_branch == 'master' && github.event.workflow_run.id || '' }}
           TRIGGER_ATTEMPT: ${{ github.event.workflow_run.run_attempt || '' }}
           TRIGGER_CONCLUSION: ${{ github.event.workflow_run.conclusion || '' }}
-          TRIGGER_NUMBER: ${{ github.event.workflow_run.run_number || '' }}
+          TRIGGER_NUMBER: ${{ github.event.workflow_run.head_branch == 'master' && github.event.workflow_run.run_number || '' }}
         run: node scripts/last-check.mjs
       - name: Their results
         if: ${{ !inputs.drill }}
@@ -82,4 +82,5 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           CHECK_AT: ${{ steps.check.outputs.at }}
           CHECK_ATS: ${{ steps.check.outputs.ats }}
+          CHECK_SKIPPED: ${{ steps.check.outputs.skipped }}
         run: node scripts/incident-sync.mjs ${{ inputs.drill && '--drill' || '' }}

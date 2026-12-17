@@ -137,7 +137,10 @@ async function run() {
   // (and a record without a mark, when the plan discarded checks it could not tell apart: decide.mjs breakGaps)
   // Only for a real list of checks (CHECK_ATS): the single CHECK_AT of an older workflow has no gaps to find, and
   // breaking there would reset every streak on every run (seventh Codex review).
-  let counted = ats.length && used.length ? breakGaps(state, used, cfg.components, read) : state
+  // Checks last-check.mjs read but did not hand on (a run number missing above the mark) are never judged, but a
+  // record without a mark restarts past them too (eleventh Codex review: it kept its streak and hold across them).
+  const skipped = (process.env.CHECK_SKIPPED || '').split(/\s+/).map(Number).filter(Boolean)
+  let counted = ats.length && used.length ? breakGaps(state, used, cfg.components, [...read, ...skipped]) : state
   for (const { check, replay, verdicts } of batch.filter((b) => b.replay)) {
     counted = decide(breakMissing(counted, verdicts, cfg.components, check), verdicts, now, { check, replay }).state
     console.log(`check ${new Date(check * 1000).toISOString()} (catch-up, counted only): ${Object.entries(verdicts).map(([k, v]) => `${k}=${v}`).join(', ')}`)

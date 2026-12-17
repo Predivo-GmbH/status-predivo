@@ -10,8 +10,9 @@
 // uncounted. So the sync gets every check the runs it reads hold, oldest first, and counts each one it has not
 // counted yet (decide() skips what it already counted, so handing it the same check again changes nothing).
 //
-//   node scripts/last-check.mjs   writes end=<ISO> and at=<epoch seconds> of the last check, and
-//                                 ats=<every check's end in epoch seconds, oldest first> to GITHUB_OUTPUT
+//   node scripts/last-check.mjs   writes end=<ISO> and at=<epoch seconds> of the last check,
+//                                 ats=<every check's end in epoch seconds, oldest first>, and
+//                                 skipped=<checks read but not handed on, across a missing run> to GITHUB_OUTPUT
 import fs from 'fs'
 import { pathToFileURL } from 'url'
 
@@ -48,7 +49,8 @@ export function checkEnd(jobs) {
  * @param {number} [since]    the oldest check mark in the stored state: pages are read back until it is covered,
  *                            so missed syncs are caught up check by check (bounded by PAGES); older checks are dropped
  */
-export async function checkEnds(get, trigger, since = 0, triggerSuccess = false, triggerNumber = 0) {
+export async function checkEnds(get, trigger, since = 0, triggerSuccess = false, triggerNumber = 0, info = {}) {
+  info.skipped = []
   // a successful first attempt with no usable end time stops the sync: dropping it could hide a recovery.
   // `success` is a first attempt already known as successful (the runs list, or the workflow event for the
   // trigger): its job data must then name the end, or the sync stops and the next one reads it again (sixth and
@@ -118,11 +120,14 @@ export async function checkEnds(get, trigger, since = 0, triggerSuccess = false,
   if (trigger) {
     const listed = looked.has(String(trigger))
     for (const end of await endsOf([{ id: String(trigger), success: !!triggerSuccess, number: triggerNumber }])) {
+      // a re-run of a past check is left out BEFORE its predecessor is asked for (eleventh Codex review: an old
+      // re-run's predecessor is long off the list, so it stopped the sync)
+      if (ends.size && end < Math.min(...ends)) continue
       // (tenth Codex review: a higher number listed proves nothing about the run just before the trigger)
       if (!listed && triggerNumber && !numbers.includes(triggerNumber - 1)) {
         throw new Error(`Uptime CI run #${triggerNumber} is not listed yet and neither is the run before it: the next sync reads the list again`)
       }
-      if (!ends.size || end >= Math.min(...ends)) ends.add(end)
+      ends.add(end)
     }
   }
   const latest = Math.max(0, ...ends)
@@ -130,19 +135,26 @@ export async function checkEnds(get, trigger, since = 0, triggerSuccess = false,
   if (before.length) throw new Error(`Uptime CI run ${before[0].id} is not finished but a check that ended after it started is: the next sync reads it again`)
   if (!ends.size) throw new Error('no successful Uptime CI check found')
   // A RUN NUMBER MISSING ABOVE THE MARK (tenth Codex review): the list skipped a run (it lags, or the run is on
-  // another branch), and its result is unknown, so no streak may be carried across it. Only the checks after the
-  // newest missing number are handed on: a service whose mark is older then starts its streak again (breakGaps),
-  // which only ever delays a change by a check. Once the mark is past the gap, the gap no longer matters.
-  const seen = new Set([...numbers, ...(triggerNumber ? [triggerNumber] : [])])
+  // another branch), and its result is unknown, so no streak may be carried across it. Only the latest check, by
+  // when it ENDED, is handed on (eleventh Codex review: run numbers are creation order, not completion order, so
+  // cutting by number kept two failures and dropped the recovery that ended between them; and cutting away every
+  // success stopped the hourly retry). The checks left out go to `info.skipped`: breakGaps then restarts every
+  // streak older than the latest check, a record without a mark included. That only ever delays a change by a
+  // check, and it never stops the sync. Once the mark is past the gap, the gap no longer matters.
+  // (a trigger number counts only with its trigger: the workflow passes both for master runs alone)
+  const seen = new Set([...numbers, ...(trigger && triggerNumber ? [triggerNumber] : [])])
   if (seen.size > 1) {
     const markNumber = Math.max(0, ...[...numberOf].filter(([e]) => since && e <= since).map(([, n]) => n))
     const top = Math.max(...seen)
     const floor = Math.max(markNumber, Math.min(...seen))
     let gap = 0
     for (let n = top - 1; n > floor; n--) if (!seen.has(n)) { gap = n; break }
-    if (gap) for (const e of [...ends]) if ((numberOf.get(e) ?? Infinity) < gap) ends.delete(e)
+    if (gap) {
+      const last = Math.max(...ends)
+      info.skipped = [...ends].filter((e) => e !== last).sort((a, b) => a - b)
+      return [last]
+    }
   }
-  if (!ends.size) throw new Error('no successful Uptime CI check after a missing run')
   const sorted = [...ends].sort((a, b) => a - b)
   // checks before the mark are counted already; the latest one always stays (the hourly safety net judges it)
   return since ? sorted.filter((e, i) => e >= since || i === sorted.length - 1) : sorted
@@ -182,9 +194,10 @@ async function get(path) {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const { components } = JSON.parse(fs.readFileSync('statuspage.json', 'utf8'))
   const triggerSuccess = process.env.TRIGGER_ATTEMPT === '1' && process.env.TRIGGER_CONCLUSION === 'success'
-  const ats = await checkEnds(get, process.env.TRIGGER, oldestMark(await storedState(get), components), triggerSuccess, Number(process.env.TRIGGER_NUMBER) || 0)
+  const info = {}
+  const ats = await checkEnds(get, process.env.TRIGGER, oldestMark(await storedState(get), components), triggerSuccess, Number(process.env.TRIGGER_NUMBER) || 0, info)
   const at = ats.at(-1)
-  const out = `end=${new Date(at * 1000).toISOString()}\nat=${at}\nats=${ats.join(' ')}\n`
+  const out = `end=${new Date(at * 1000).toISOString()}\nat=${at}\nats=${ats.join(' ')}\nskipped=${info.skipped.join(' ')}\n`
   console.log(out.trim())
   if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, out)
 }

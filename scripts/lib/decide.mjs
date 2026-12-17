@@ -56,6 +56,10 @@ export function decide(state, verdicts, now, opts = {}) {
     if (!COMPONENT[verdict]) throw new Error(`unknown verdict "${verdict}" for ${slug}`)
     const s = next[slug] || (next[slug] = { down: 0, up: 0, component: 'operational', incident: null, lastResolved: null })
     const failing = verdict !== 'up'
+    // A failure that ended before the incident was resolved (by us or by a person on Statuspage) never counts
+    // toward opening it again (eighth Codex review: two caught-up failures from before a manual resolution reopened it).
+    // Known before the mark is re-read below (eleventh Codex review: the re-read set down = 1 from such a failure).
+    const beforeResolved = failing && opts.check && s.lastResolved?.at && opts.check * 1000 <= Date.parse(s.lastResolved.at)
     // ONE CHECK COUNTS ONCE (13.12.2026). Several syncs can read the same Upptime result (the hourly schedule
     // 20 s after the run's own sync): one failed check counted as "2 in a row", four incidents opened and
     // subscribers were emailed about services that had already answered again. A record written before this
@@ -66,7 +70,7 @@ export function decide(state, verdicts, now, opts = {}) {
     // contradicts the stored streak, the streak restarts at that check (counted once, as 1), and a recovery ends a
     // content hold, before any newer check is counted on top of it.
     if (opts.check && s.check === opts.check && (failing ? s.up > 0 : s.down > 0)) {
-      if (failing) { s.up = 0; s.down = 1 } else { s.down = 0; s.up = 1 }
+      if (failing) { s.up = 0; s.down = beforeResolved ? 0 : 1 } else { s.down = 0; s.up = 1 }
       if (!failing && s.held) { s.lastHeld = { since: s.held.since, until: now }; delete s.held }
     }
     // A catch-up check (opts.replay, an older one in a batch) that is already counted is not judged again at all.
@@ -76,9 +80,6 @@ export function decide(state, verdicts, now, opts = {}) {
     const counts = !opts.check || (s.check ? opts.check > s.check : !known || contradicts)
     if (opts.check) s.check = opts.check
     if (failing) s.up = 0; else s.down = 0
-    // A failure that ended before the incident was resolved (by us or by a person on Statuspage) never counts
-    // toward opening it again (eighth Codex review: two caught-up failures from before a manual resolution reopened it).
-    const beforeResolved = failing && opts.check && s.lastResolved?.at && opts.check * 1000 <= Date.parse(s.lastResolved.at)
     if (counts && !beforeResolved) { if (failing) s.down += 1; else s.up += 1 }
     // ...and is not judged either: it starts no hold and posts nothing (ninth Codex review)
     if (beforeResolved) continue
