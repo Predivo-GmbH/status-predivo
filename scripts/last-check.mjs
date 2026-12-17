@@ -80,7 +80,10 @@ export async function checkEnds(get, trigger, since = 0, triggerSuccess = false,
         // before it ends; that time would stop every sync of the outage. A run none of whose jobs has begun
         // holds no result yet.
         const begun = (jobs || []).filter((j) => j.status === 'in_progress' || j.status === 'completed' || j.conclusion)
-        const waiting = !begun.length && ['queued', 'waiting', 'pending', 'requested'].includes(first?.status)
+        // A job that says it is queued has not begun, whatever the run says by now (twelfth Codex review: the run
+        // turned in_progress between the two reads, and its creation time then stopped the sync).
+        const queued = (s) => ['queued', 'waiting', 'pending', 'requested'].includes(s)
+        const waiting = !begun.length && ((jobs || []).length ? jobs.every((j) => queued(j.status)) : queued(first?.status))
         if (!waiting) {
           const starts = begun.map((j) => Date.parse(j.started_at) || 0)
           const started = (starts.length && starts.every(Boolean) ? Math.min(...starts) : Date.parse(first?.run_started_at || first?.created_at) || 0) / 1000
@@ -117,6 +120,7 @@ export async function checkEnds(get, trigger, since = 0, triggerSuccess = false,
   // A trigger the list does not show yet may only be added when the run just before it is listed (ninth Codex
   // review: a list lagging by two runs would let the trigger jump over a recovery nobody read). Run numbers count
   // up one by one per workflow; a gap stops the sync and the next one reads the list again.
+  let triggerAccepted = false
   if (trigger) {
     const listed = looked.has(String(trigger))
     for (const end of await endsOf([{ id: String(trigger), success: !!triggerSuccess, number: triggerNumber }])) {
@@ -128,6 +132,7 @@ export async function checkEnds(get, trigger, since = 0, triggerSuccess = false,
         throw new Error(`Uptime CI run #${triggerNumber} is not listed yet and neither is the run before it: the next sync reads the list again`)
       }
       ends.add(end)
+      triggerAccepted = true
     }
   }
   const latest = Math.max(0, ...ends)
@@ -141,12 +146,17 @@ export async function checkEnds(get, trigger, since = 0, triggerSuccess = false,
   // success stopped the hourly retry). The checks left out go to `info.skipped`: breakGaps then restarts every
   // streak older than the latest check, a record without a mark included. That only ever delays a change by a
   // check, and it never stops the sync. Once the mark is past the gap, the gap no longer matters.
-  // (a trigger number counts only with its trigger: the workflow passes both for master runs alone)
-  const seen = new Set([...numbers, ...(trigger && triggerNumber ? [triggerNumber] : [])])
+  // (a trigger number counts only with its trigger: the workflow passes both for master runs alone; and only when
+  // its check was taken - twelfth Codex review: an old re-run left out above made a gap that was not there)
+  const seen = new Set([...numbers, ...(triggerAccepted && triggerNumber ? [triggerNumber] : [])])
   if (seen.size > 1) {
-    const markNumber = Math.max(0, ...[...numberOf].filter(([e]) => since && e <= since).map(([, n]) => n))
+    // The scan starts at the stored mark's OWN run, or lower when a check that ended after the mark was created
+    // before it (twelfth Codex review: the highest number that ended by the mark hid a missing run between the
+    // mark's run and a later one). Without the mark's own run number, every listed number is scanned.
+    const own = since ? numberOf.get(since) : 0
+    const after = [...ends].filter((e) => e > since).map((e) => numberOf.get(e)).filter(Boolean)
     const top = Math.max(...seen)
-    const floor = Math.max(markNumber, Math.min(...seen))
+    const floor = own ? Math.min(own, ...after) : Math.min(...seen)
     let gap = 0
     for (let n = top - 1; n > floor; n--) if (!seen.has(n)) { gap = n; break }
     if (gap) {

@@ -440,3 +440,37 @@ test('R11-5: a trigger number without a trigger is not a run the list missed', a
   const ends = { 9: '07:16:00', 10: '07:21:00' }
   assert.deepEqual(await checkEnds(numbered([10, 9], ends), '', at('07:16:00'), false, 12), [at('07:16:00'), at('07:21:00')])
 })
+
+// Twelfth Codex review (17.12.2026, heads 7f691087 / 97b8451a / c738e4de).
+test('R12-1: a missing run is found from the stored mark\'s own run, even when an older-numbered run ended first', async () => {
+  // #12 ended before #10; #10 is the stored mark; #11 is missing; #13 ended after
+  const ends = { 12: '07:16:00', 10: '07:21:00', 13: '07:31:00' }
+  assert.deepEqual(await checkEnds(numbered([13, 12, 10], ends), '', at('07:21:00')), [at('07:31:00')])
+})
+
+test('R12-2: a check that ended after the mark but was created before it lowers where the scan starts', async () => {
+  // #12 is the stored mark; #10 ended after it; #11 is missing; #13 ended last
+  const ends = { 12: '07:16:00', 10: '07:21:00', 13: '07:31:00' }
+  const info = {}
+  assert.deepEqual(await checkEnds(numbered([13, 12, 10], ends), '', at('07:16:00'), false, 0, info), [at('07:31:00')])
+  assert.deepEqual(info.skipped, [at('07:16:00'), at('07:21:00')])
+  // no number missing: both checks after the mark are handed on
+  const whole = { ...ends, 11: '07:26:00' }
+  assert.deepEqual(await checkEnds(numbered([13, 12, 11, 10], whole), '', at('07:16:00')), [at('07:16:00'), at('07:21:00'), at('07:26:00'), at('07:31:00')])
+})
+
+test('R12-3: an old re-run left out makes no gap', async () => {
+  const get = async (path) => path.includes('/workflows/')
+    ? { workflow_runs: [{ id: 402, run_number: 402, run_attempt: 1, conclusion: 'success' }, { id: 401, run_number: 401, run_attempt: 1, conclusion: 'success' }] }
+    : { jobs: [job(path.includes('/runs/402/') ? '07:21:00' : path.includes('/runs/401/') ? '07:16:00' : '06:00:00')] }
+  assert.deepEqual(await checkEnds(get, '1', 0, true, 1), [at('07:16:00'), at('07:21:00')])
+})
+
+test('R12-4: a job that says it is queued has not begun, even when its run already says in_progress', async () => {
+  const get = async (path) => {
+    if (path.includes('/workflows/')) return { workflow_runs: [{ id: 3, run_attempt: 1, conclusion: null }, { id: 2, run_attempt: 1, conclusion: 'success' }] }
+    if (path.endsWith('/attempts/1')) return { status: 'in_progress', conclusion: null, run_started_at: '2026-12-17T07:30:00Z' }
+    return { jobs: path.includes('/runs/3/') ? [{ status: 'queued', conclusion: null, steps: [] }] : [job('07:31:00')] }
+  }
+  assert.deepEqual(await checkEnds(get), [at('07:31:00')])
+})
