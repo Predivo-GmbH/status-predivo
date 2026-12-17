@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { lastCheck, checkEnd, RECENT } from '../scripts/last-check.mjs'
 
-const job = (time, conclusion = 'success') => ({ conclusion, steps: [{ name: 'Checkout', completed_at: '2026-12-13T00:00:01Z' }, { name: 'Check endpoint status', completed_at: `2026-12-13T${time}Z` }] })
+const job = (time, conclusion = 'success') => ({ conclusion, steps: [{ name: 'Checkout', completed_at: '2026-12-13T00:00:01Z' }, { name: 'Check endpoint status', completed_at: `2026-12-13T${time}Z` }, { name: 'Complete job', completed_at: `2026-12-13T${time}Z` }] })
 const at = (time) => Date.parse(`2026-12-13T${time}Z`) / 1000
 
 // listed: run ids as GitHub lists them (newest created first); attempts: the first-attempt jobs of each
@@ -11,6 +11,7 @@ const api = (listed, attempts) => async (path) => {
     const page = Number(path.match(/&page=(\d+)/)[1])
     return { workflow_runs: listed.slice((page - 1) * RECENT, page * RECENT).map((id) => ({ id, run_attempt: 1, conclusion: attempts[id]?.[0]?.conclusion ?? null })) }
   }
+  if (path.endsWith("/attempts/1")) return { conclusion: attempts[path.match(/runs\/(\d+)\//)[1]]?.[0]?.conclusion ?? null, run_started_at: "2026-12-31T00:00:00Z" }
   return { jobs: attempts[path.match(/runs\/(\d+)\/attempts\/1\/jobs/)[1]] }
 }
 

@@ -104,7 +104,13 @@ async function run() {
     if (!s.incident?.id || DRY) continue
     const inc = await sp('GET', `/incidents/${s.incident.id}`).catch(() => null)
     if (!inc) { s.incident = null; continue }
-    if (inc.status === 'resolved' || inc.status === 'postmortem') { s.lastResolved = { id: inc.id, at: inc.resolved_at || new Date().toISOString() }; s.incident = null; continue }
+    // A resolution also ends the streak counted before it (ninth Codex review: two failures counted before a
+    // person resolved the incident reopened it, with an email, on the very next sync); two new failures reopen it.
+    if (inc.status === 'resolved' || inc.status === 'postmortem') {
+      s.lastResolved = { id: inc.id, at: inc.resolved_at || new Date().toISOString() }; s.incident = null
+      s.down = 0; s.up = 0; delete s.held
+      continue
+    }
     s.incident.status = inc.status
     const latest = (inc.incident_updates || []).map((u) => u.created_at).sort().pop()
     if (latest && latest > s.incident.lastPostAt) s.incident.lastPostAt = latest

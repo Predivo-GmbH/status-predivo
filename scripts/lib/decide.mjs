@@ -69,6 +69,8 @@ export function decide(state, verdicts, now, opts = {}) {
     // toward opening it again (eighth Codex review: two caught-up failures from before a manual resolution reopened it).
     const beforeResolved = failing && opts.check && s.lastResolved?.at && opts.check * 1000 <= Date.parse(s.lastResolved.at)
     if (counts && !beforeResolved) { if (failing) s.down += 1; else s.up += 1 }
+    // ...and is not judged either: it starts no hold and posts nothing (ninth Codex review)
+    if (beforeResolved) continue
     // A CATCH-UP CHECK ONLY COUNTS (17.12.2026, third Codex review of status-mitchind#32): it moves the streaks
     // and nothing else - no colour, no incident action, no hold, no timer. Only the latest check of a batch is
     // judged in full, at the clock, against the incident as Statuspage shows it now.

@@ -6,13 +6,15 @@ import assert from 'node:assert/strict'
 import { checkEnds, lastCheck, oldestMark, RECENT } from '../scripts/last-check.mjs'
 import { decide, pickVerdicts, plan, breakGaps, breakMissing, OPEN_AFTER, CONTENT_HOLD_MIN } from '../scripts/lib/decide.mjs'
 
-const job = (time, conclusion = 'success') => ({ conclusion, steps: [{ name: 'Check endpoint status', completed_at: `2026-12-17T${time}Z` }] })
+const job = (time, conclusion = 'success') => ({ conclusion, steps: [{ name: 'Check endpoint status', completed_at: `2026-12-17T${time}Z` }, { name: 'Complete job', completed_at: `2026-12-17T${time}Z` }] })
 const at = (time) => Date.parse(`2026-12-17T${time}Z`) / 1000
 const api = (listed, attempts) => async (path) => {
   if (path.includes('/workflows/')) {
     const page = Number(path.match(/&page=(\d+)/)[1])
     return { workflow_runs: listed.slice((page - 1) * RECENT, page * RECENT).map((id) => ({ id, run_attempt: 1, conclusion: attempts[id]?.[0]?.conclusion ?? null })) }
   }
+  // the first attempt's own record (asked when its job data names no outcome): not finished, started late
+  if (path.endsWith('/attempts/1')) return { conclusion: attempts[path.match(/runs\/(\d+)\//)[1]]?.[0]?.conclusion ?? null, run_started_at: '2026-12-31T00:00:00Z' }
   return { jobs: attempts[path.match(/runs\/(\d+)\/attempts\/1\/jobs/)[1]] }
 }
 
@@ -174,7 +176,7 @@ test('R6-1: a check is never marked by a step before the check (checkout time al
   const early = { conclusion: 'success', steps: [{ name: 'Checkout', completed_at: '2026-12-17T07:20:00Z' }, { name: 'Check endpoint status', completed_at: null }] }
   const get = api([2, 1], { 1: [job('07:21:00')], 2: [early] })
   await assert.rejects(checkEnds(get), /no end time/)
-  const later = { conclusion: 'success', steps: [{ name: 'Checkout', completed_at: '2026-12-17T07:20:00Z' }, { name: 'Check endpoint status', completed_at: '2026-12-17T07:26:00Z' }, { name: 'Post Checkout', completed_at: '2026-12-17T07:26:05Z' }] }
+  const later = { conclusion: 'success', steps: [{ name: 'Checkout', completed_at: '2026-12-17T07:20:00Z' }, { name: 'Check endpoint status', completed_at: '2026-12-17T07:26:00Z' }, { name: 'Post Checkout', completed_at: '2026-12-17T07:26:05Z' }, { name: 'Complete job', completed_at: '2026-12-17T07:26:05Z' }] }
   // the last step from the check step on, as since 13.12 (stored marks stay the same)
   assert.deepEqual(await checkEnds(api([2, 1], { 1: [job('07:21:00')], 2: [later] })), [at('07:21:00'), at('07:26:05')])
   // a later step without its end yet: no end, the sync stops (the next read would give the same check a new mark)
@@ -189,7 +191,7 @@ test('R8-2: a run the list still shows as running is read, and a lagging one tha
   }
   assert.deepEqual(await checkEnds(get), [at('07:21:00'), at('07:26:00'), at('07:31:00')])
   // really still running, with a newer finished check: the sync stops
-  const running = async (path) => path.includes('/workflows/') ? (await get(path)) : { jobs: path.includes('/runs/2/') ? [{ conclusion: null, steps: [] }] : (await get(path)).jobs }
+  const running = async (path) => path.includes('/workflows/') ? (await get(path)) : path.endsWith('/attempts/1') ? { conclusion: null, run_started_at: '2026-12-17T07:22:00Z' } : { jobs: path.includes('/runs/2/') ? [{ conclusion: null, steps: [] }] : (await get(path)).jobs }
   await assert.rejects(checkEnds(running), /not finished/)
 })
 
@@ -206,6 +208,7 @@ test('R8-3: failures that ended before the incident was resolved do not count to
 test('R8-1: the trigger known as a successful first attempt keeps that when the list shows a later attempt', async () => {
   const get = async (path) => {
     if (path.includes('/workflows/')) return { workflow_runs: [{ id: 9, run_attempt: 2, conclusion: 'success' }, { id: 1, run_attempt: 1, conclusion: 'success' }] }
+    if (path.endsWith('/attempts/1')) return { conclusion: 'failure' }
     return { jobs: path.includes('/runs/9/') ? [] : [job('07:21:00')] }
   }
   await assert.rejects(checkEnds(get, '9', 0, true), /no end time/)
@@ -226,6 +229,7 @@ test('R7-1: a triggering run already in the list is read once, so it can never g
 test('R7-2: a trigger the workflow event names as a successful first attempt must have an end', async () => {
   const get = async (path) => {
     if (path.includes('/workflows/')) return { workflow_runs: [{ id: 1, run_attempt: 1, conclusion: 'success' }] }
+    if (path.endsWith('/attempts/1')) return { conclusion: 'failure' }
     return { jobs: path.includes('/runs/9/') ? [] : [job('07:21:00')] }
   }
   await assert.rejects(checkEnds(get, '9', 0, true), /no end time/)
@@ -265,4 +269,52 @@ test('R6-3: a legacy record does not carry its streak or hold across checks the 
   assert.ok(!r.actions.some((a) => a.type === 'open' || a.type === 'reopen'), JSON.stringify(r.actions))
   // without discarded checks a legacy record is left as it is
   assert.deepEqual(breakGaps(state, [at('10:35:00')], components, [at('10:35:00')]), state)
+})
+
+// Ninth Codex review (17.12.2026, heads 8d3987aa / a366a4ff / 1eb7972e).
+test('R9-1: a failure from before a resolution starts no hold and opens nothing', () => {
+  const state = { website: { down: 0, up: 0, component: 'operational', incident: null, lastResolved: { id: 'i1', at: '2026-12-17T07:04:00Z' }, check: at('07:00:00') } }
+  const r = decide(state, { website: 'down' }, '2026-12-17T07:05:00Z', { check: at('07:03:00'), content: { website: true } })
+  assert.equal(r.state.website.down, 0)
+  assert.equal(r.state.website.held, undefined)
+  assert.deepEqual(r.actions.filter((a) => a.type !== 'component'), [])
+})
+
+test('R9-2: a step list without its last step gives no end, so one check never gets two marks', async () => {
+  const short = { conclusion: 'success', steps: [{ name: 'Check endpoint status', completed_at: '2026-12-17T09:05:00Z' }] }
+  await assert.rejects(checkEnds(api([2, 1], { 1: [job('07:21:00')], 2: [short] })), /no end time/)
+  const full = { conclusion: 'success', steps: [{ name: 'Check endpoint status', completed_at: '2026-12-17T09:05:00Z' }, { name: 'Post Checkout', completed_at: '2026-12-17T09:05:05Z' }, { name: 'Complete job', completed_at: '2026-12-17T09:05:05Z' }] }
+  assert.deepEqual(await checkEnds(api([2, 1], { 1: [job('07:21:00')], 2: [full] })), [at('07:21:00'), at('09:05:05')])
+})
+
+test('R9-3: an unfinished run is ordered by when it started, not by its id', async () => {
+  // run 3 started at 07:22 and still shows no result; run 2 ended at 07:31: run 3 may have ended first, so the sync stops
+  const get = async (path) => {
+    if (path.includes('/workflows/')) return { workflow_runs: [{ id: 3, run_attempt: 1, conclusion: null }, { id: 2, run_attempt: 1, conclusion: 'success' }, { id: 1, run_attempt: 1, conclusion: 'success' }] }
+    if (path.endsWith('/attempts/1')) return { conclusion: null, run_started_at: '2026-12-17T07:22:00Z' }
+    return { jobs: path.includes('/runs/3/') ? [] : [job(path.includes('/runs/2/') ? '07:31:00' : '07:21:00')] }
+  }
+  await assert.rejects(checkEnds(get), /not finished/)
+  // started after the newest check ended: it cannot hide an older result, so the checks count
+  const later = async (path) => path.endsWith('/attempts/1') ? { conclusion: null, run_started_at: '2026-12-17T07:32:00Z' } : get(path)
+  assert.deepEqual(await checkEnds(later), [at('07:21:00'), at('07:31:00')])
+})
+
+test('R9-4: a re-run whose first attempt has no job data is checked through the first attempt itself', async () => {
+  const list = async (path, first) => {
+    if (path.includes('/workflows/')) return { workflow_runs: [{ id: 3, run_attempt: 1, conclusion: 'success' }, { id: 2, run_attempt: 2, conclusion: 'success' }, { id: 1, run_attempt: 1, conclusion: 'success' }] }
+    if (path.endsWith('/attempts/1')) return first
+    return { jobs: path.includes('/runs/2/') ? [] : [job(path.includes('/runs/3/') ? '07:31:00' : '07:21:00')] }
+  }
+  await assert.rejects(checkEnds((p) => list(p, { conclusion: 'success' })), /no end time/)
+  assert.deepEqual(await checkEnds((p) => list(p, { conclusion: 'failure' })), [at('07:21:00'), at('07:31:00')])
+})
+
+test('R9-5: a trigger the list does not show yet may not jump over runs the list does not show either', async () => {
+  const get = async (path) => {
+    if (path.includes('/workflows/')) return { workflow_runs: [{ id: 1, run_number: 10, run_attempt: 1, conclusion: 'success' }] }
+    return { jobs: [job(path.includes('/runs/3/') ? '07:31:00' : '07:21:00')] }
+  }
+  await assert.rejects(checkEnds(get, '3', 0, true, 12), /not listed yet/)
+  assert.deepEqual(await checkEnds(get, '3', 0, true, 11), [at('07:21:00'), at('07:31:00')])
 })
