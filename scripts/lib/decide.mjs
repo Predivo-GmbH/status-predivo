@@ -198,7 +198,8 @@ export function breakMissing(state, verdicts, components, check) {
  */
 export function pickVerdicts(summary, own, components) {
   const listed = Object.fromEntries((summary || []).map((s) => [s.slug, s.status]))
-  return Object.fromEntries(Object.keys(components || {}).map((slug) => [slug, own?.[slug] || listed[slug]]).filter(([, v]) => v))
+  // only services with a component id decide, as everywhere else (seventh Codex review)
+  return Object.fromEntries(Object.entries(components || {}).filter(([, id]) => id).map(([slug]) => [slug, own?.[slug] || listed[slug]]).filter(([, v]) => v))
 }
 
 /**

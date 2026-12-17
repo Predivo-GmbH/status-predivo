@@ -48,6 +48,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TRIGGER: ${{ github.event.workflow_run.head_branch == 'master' && github.event.workflow_run.id || '' }}
+          TRIGGER_ATTEMPT: ${{ github.event.workflow_run.run_attempt || '' }}
+          TRIGGER_CONCLUSION: ${{ github.event.workflow_run.conclusion || '' }}
         run: node scripts/last-check.mjs
       - name: Their results
         if: ${{ !inputs.drill }}

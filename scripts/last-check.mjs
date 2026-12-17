@@ -19,18 +19,16 @@ export const RECENT = 8
 // how far back to look when the recent runs all failed: 50 pages are well over a day of checks
 export const PAGES = 50
 
-// The step of uptime.yml that runs the check and commits history/. Only its end and the ends of the steps after it
-// mark a check (17.12.2026, sixth Codex review of status-mitchind#32): an earlier step's time (checkout) would pin
-// history/ to before the check committed its result.
+// The step of uptime.yml that runs the check and commits history/. Only ITS end marks a check (17.12.2026, sixth
+// and seventh Codex reviews of status-mitchind#32): an earlier step's time (checkout) would pin history/ to before
+// the check committed its result, and a later step's time (post-checkout) can still be missing on one read and
+// present on the next, which would give the same check two marks.
 export const CHECK_STEP = 'Check endpoint status'
 
 /** Pure: when the check of this first attempt ended (epoch seconds), or 0 if it did not succeed or has no usable end. */
 export function checkEnd(jobs) {
-  const ends = (jobs || []).filter((j) => j.conclusion === 'success').flatMap((j) => {
-    const steps = j.steps || []
-    const from = steps.findIndex((s) => s.name === CHECK_STEP)
-    return from < 0 ? [] : steps.slice(from).map((s) => Date.parse(s.completed_at) || 0)
-  })
+  const ends = (jobs || []).filter((j) => j.conclusion === 'success')
+    .flatMap((j) => (j.steps || []).filter((s) => s.name === CHECK_STEP).map((s) => Date.parse(s.completed_at) || 0))
   return Math.floor(Math.max(0, ...ends) / 1000)
 }
 
@@ -41,11 +39,14 @@ export function checkEnd(jobs) {
  * @param {number} [since]    the oldest check mark in the stored state: pages are read back until it is covered,
  *                            so missed syncs are caught up check by check (bounded by PAGES); older checks are dropped
  */
-export async function checkEnds(get, trigger, since = 0) {
+export async function checkEnds(get, trigger, since = 0, triggerSuccess = false) {
   // a successful first attempt with no usable end time stops the sync: dropping it could hide a recovery.
-  // `success` is a first attempt the runs list already shows as successful: its job data must then name the end,
-  // or the sync stops and the next one reads it again (sixth Codex review: such a run was silently dropped)
-  const endsOf = async (runs) => (await Promise.all(runs.map(async ({ id, success }) => {
+  // `success` is a first attempt already known as successful (the runs list, or the workflow event for the
+  // trigger): its job data must then name the end, or the sync stops and the next one reads it again (sixth and
+  // seventh Codex reviews: such a run was silently dropped).
+  // Each run is read once per sync (seventh Codex review): read twice, two answers could give one check two ends.
+  const looked = new Set()
+  const endsOf = async (runs) => (await Promise.all(runs.filter(({ id }) => !looked.has(id) && looked.add(id)).map(async ({ id, success }) => {
     const { jobs } = await get(`/actions/runs/${id}/attempts/1/jobs`)
     const end = checkEnd(jobs)
     if (!end && (success || (jobs || []).some((j) => j.conclusion === 'success'))) throw new Error(`Uptime CI run ${id} succeeded but has no end time`)
@@ -64,8 +65,14 @@ export async function checkEnds(get, trigger, since = 0) {
     for (const end of await endsOf(runs.filter((r) => r.run_attempt > 1 || r.conclusion === 'success').map(listedRun))) ends.add(end)
     if (covered || !runs.length) break
   }
-  // the triggering run is added to what the list holds; an old one never stands in for a newer check
-  if (trigger) for (const end of await endsOf([{ id: String(trigger), success: false }])) ends.add(end)
+  // the triggering run is added to what the list holds; an old one never stands in for a newer check.
+  // A trigger older than every check the list holds is a re-run of a past check: added, it could make a stored
+  // mark look covered and bridge checks nobody read (seventh Codex review), so the list's own checks decide.
+  if (trigger) {
+    for (const end of await endsOf([{ id: String(trigger), success: !!triggerSuccess }])) {
+      if (!ends.size || end >= Math.min(...ends)) ends.add(end)
+    }
+  }
   if (!ends.size) throw new Error('no successful Uptime CI check found')
   const sorted = [...ends].sort((a, b) => a - b)
   // checks before the mark are counted already; the latest one always stays (the hourly safety net judges it)
@@ -105,7 +112,8 @@ async function get(path) {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const { components } = JSON.parse(fs.readFileSync('statuspage.json', 'utf8'))
-  const ats = await checkEnds(get, process.env.TRIGGER, oldestMark(await storedState(get), components))
+  const triggerSuccess = process.env.TRIGGER_ATTEMPT === '1' && process.env.TRIGGER_CONCLUSION === 'success'
+  const ats = await checkEnds(get, process.env.TRIGGER, oldestMark(await storedState(get), components), triggerSuccess)
   const at = ats.at(-1)
   const out = `end=${new Date(at * 1000).toISOString()}\nat=${at}\nats=${ats.join(' ')}\n`
   console.log(out.trim())

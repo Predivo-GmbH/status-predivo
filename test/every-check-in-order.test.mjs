@@ -175,7 +175,41 @@ test('R6-1: a check is never marked by a step before the check (checkout time al
   const get = api([2, 1], { 1: [job('07:21:00')], 2: [early] })
   await assert.rejects(checkEnds(get), /no end time/)
   const later = { conclusion: 'success', steps: [{ name: 'Checkout', completed_at: '2026-12-17T07:20:00Z' }, { name: 'Check endpoint status', completed_at: '2026-12-17T07:26:00Z' }, { name: 'Post Checkout', completed_at: '2026-12-17T07:26:05Z' }] }
-  assert.deepEqual(await checkEnds(api([2, 1], { 1: [job('07:21:00')], 2: [later] })), [at('07:21:00'), at('07:26:05')])
+  // the check step's own end, never a later step's (that one can be missing on one read and present on the next)
+  assert.deepEqual(await checkEnds(api([2, 1], { 1: [job('07:21:00')], 2: [later] })), [at('07:21:00'), at('07:26:00')])
+})
+
+// Seventh Codex review (17.12.2026, head f6d3fec0).
+test('R7-1: a triggering run already in the list is read once, so it can never give two checks', async () => {
+  let reads = 0
+  const answers = [[job('09:05:00')], [{ conclusion: 'success', steps: [{ name: 'Check endpoint status', completed_at: '2026-12-17T09:05:00Z' }, { name: 'Post Checkout', completed_at: '2026-12-17T09:05:05Z' }] }]]
+  const get = async (path) => {
+    if (path.includes('/workflows/')) return { workflow_runs: [{ id: 7, run_attempt: 1, conclusion: 'success' }] }
+    return { jobs: answers[Math.min(reads++, 1)] }
+  }
+  assert.deepEqual(await checkEnds(get, '7'), [at('09:05:00')])
+  assert.equal(reads, 1)
+})
+
+test('R7-2: a trigger the workflow event names as a successful first attempt must have an end', async () => {
+  const get = async (path) => {
+    if (path.includes('/workflows/')) return { workflow_runs: [{ id: 1, run_attempt: 1, conclusion: 'success' }] }
+    return { jobs: path.includes('/runs/9/') ? [] : [job('07:21:00')] }
+  }
+  await assert.rejects(checkEnds(get, '9', 0, true), /no end time/)
+  assert.deepEqual(await checkEnds(get, '9', 0, false), [at('07:21:00')]) // a trigger not known as successful
+})
+
+test('R7-3: a re-run trigger older than every listed check is left out (it would bridge unread checks)', async () => {
+  const get = async (path) => {
+    if (path.includes('/workflows/')) return { workflow_runs: [{ id: 402, run_attempt: 1, conclusion: 'success' }] }
+    return { jobs: path.includes('/runs/402/') ? [job('12:00:00')] : [job('07:00:00')] }
+  }
+  assert.deepEqual(await checkEnds(get, '1', at('07:00:00')), [at('12:00:00')])
+})
+
+test('R7-4: a service without a component id gives no verdict', () => {
+  assert.deepEqual(pickVerdicts([{ slug: 'website', status: 'up' }, { slug: 'signin', status: 'down' }], {}, { website: 'c1', signin: '' }), { website: 'up' })
 })
 
 test('R6-2: a run listed as a successful first attempt whose job data names no successful job stops the sync', async () => {
