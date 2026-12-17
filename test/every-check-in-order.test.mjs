@@ -182,6 +182,27 @@ test('R6-1: a check is never marked by a step before the check (checkout time al
   await assert.rejects(checkEnds(api([2, 1], { 1: [job('07:21:00')], 2: [partial] })), /no end time/)
 })
 
+test('R8-2: a run the list still shows as running is read, and a lagging one that already succeeded counts', async () => {
+  const get = async (path) => {
+    if (path.includes('/workflows/')) return { workflow_runs: [{ id: 3, run_attempt: 1, conclusion: 'success' }, { id: 2, run_attempt: 1, conclusion: null }, { id: 1, run_attempt: 1, conclusion: 'success' }] }
+    return { jobs: [job(path.includes('/runs/3/') ? '07:31:00' : path.includes('/runs/2/') ? '07:26:00' : '07:21:00')] }
+  }
+  assert.deepEqual(await checkEnds(get), [at('07:21:00'), at('07:26:00'), at('07:31:00')])
+  // really still running, with a newer finished check: the sync stops
+  const running = async (path) => path.includes('/workflows/') ? (await get(path)) : { jobs: path.includes('/runs/2/') ? [{ conclusion: null, steps: [] }] : (await get(path)).jobs }
+  await assert.rejects(checkEnds(running), /not finished/)
+})
+
+test('R8-3: failures that ended before the incident was resolved do not count toward reopening it', () => {
+  const state = { website: { down: 0, up: 1, component: 'operational', incident: null, lastResolved: { id: 'i1', at: '2026-12-17T07:04:00Z' }, check: at('07:00:00') } }
+  let s = decide(state, { website: 'down' }, '2026-12-17T07:05:00Z', { check: at('07:02:00'), replay: true }).state
+  const r = decide(s, { website: 'down' }, '2026-12-17T07:05:00Z', { check: at('07:03:00') })
+  assert.equal(r.state.website.down, 0)
+  assert.ok(!r.actions.some((a) => a.type === 'open' || a.type === 'reopen'))
+  // a failure after the resolution counts as usual
+  assert.equal(decide(r.state, { website: 'down' }, '2026-12-17T07:10:00Z', { check: at('07:06:00') }).state.website.down, 1)
+})
+
 test('R8-1: the trigger known as a successful first attempt keeps that when the list shows a later attempt', async () => {
   const get = async (path) => {
     if (path.includes('/workflows/')) return { workflow_runs: [{ id: 9, run_attempt: 2, conclusion: 'success' }, { id: 1, run_attempt: 1, conclusion: 'success' }] }

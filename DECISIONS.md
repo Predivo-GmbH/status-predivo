@@ -40,3 +40,8 @@ Chosen: a check is again marked by the end of the last step from "Check endpoint
 Alternatives: keep the check-step-only mark and migrate stored marks (rejected: needs to recognise old marks of the same job; a stored mark a few seconds later than the new one made decide() skip the latest check until a new successful one arrived).
 Still open after this commit (Codex round 8, not fixed yet): (a) a run the list still shows as pending can be skipped while a newer check advances the mark past it; (b) failures that ended before an operator resolved the incident can still count toward reopening it.
 Whose: technical, settled.
+
+## 2026-12-17 Eighth Codex review, part 2: the two open findings closed
+Chosen: (a) a first attempt the runs list shows as unfinished is read too; if its job really has not finished while a newer run already gave a check, the sync stops and the next one reads it again (Uptime CI's concurrency group runs one check at a time, so this only happens while the list lags). (b) a failure whose check ended at or before lastResolved.at never counts toward reopening.
+Alternatives: (a) count only up to the oldest unfinished run and save that as the mark (rejected: more state logic for a case that only exists while GitHub's list lags). (b) ignore manual resolutions (rejected: two caught-up failures from before the resolution reopened it and emailed subscribers).
+Whose: technical, settled.
