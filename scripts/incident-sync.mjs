@@ -59,7 +59,10 @@ async function apply(a, componentId, opts = {}) {
   const patch = { body, deliver_notifications: notify }
   if (STATUS[a.type]) patch.status = STATUS[a.type]
   if (components) patch.components = components
-  await sp('PATCH', `/incidents/${a.id}`, { incident: patch })
+  const res = await sp('PATCH', `/incidents/${a.id}`, { incident: patch })
+  // the resolution's real time, not the moment it was decided (tenth Codex review): a check that failed while the
+  // request was on its way ended before the resolution and may not count toward reopening
+  if (a.type === 'resolve') a.resolvedAt = res?.resolved_at || new Date().toISOString()
   return a.id
 }
 
@@ -153,6 +156,7 @@ async function run() {
     try {
       const id = await apply(a, cfg.components[a.slug])
       if (a.type === 'open') next[a.slug].incident.id = id
+      if (a.type === 'resolve' && a.resolvedAt && next[a.slug]?.lastResolved) next[a.slug].lastResolved.at = a.resolvedAt
     } catch (e) {
       failure = failure || e
       console.error(`::error::${a.type} ${a.slug} failed: ${e.message}`)

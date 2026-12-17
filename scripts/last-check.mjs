@@ -64,7 +64,8 @@ export async function checkEnds(get, trigger, since = 0, triggerSuccess = false,
   // with the time it started, and a check that ended after that start may not be counted past it (run ids do not
   // tell which ended first). This covers re-runs too, whose list entry shows only the latest attempt.
   const unsettled = []
-  const endsOf = async (runs) => (await Promise.all(runs.filter(({ id }) => !looked.has(id) && looked.add(id)).map(async ({ id, success }) => {
+  const numberOf = new Map()
+  const endsOf = async (runs) => (await Promise.all(runs.filter(({ id }) => !looked.has(id) && looked.add(id)).map(async ({ id, success, number }) => {
     const { jobs } = await get(`/actions/runs/${id}/attempts/1/jobs`)
     const end = checkEnd(jobs)
     if (!end && (success || (jobs || []).some((j) => j.conclusion === 'success'))) throw new Error(`Uptime CI run ${id} succeeded but has no end time`)
@@ -72,18 +73,28 @@ export async function checkEnds(get, trigger, since = 0, triggerSuccess = false,
       const first = await get(`/actions/runs/${id}/attempts/1`)
       if (first?.conclusion === 'success') throw new Error(`Uptime CI run ${id} succeeded but has no end time`)
       if (!first?.conclusion) {
-        const started = Date.parse(first?.run_started_at || first?.created_at) / 1000
-        if (!started) throw new Error(`Uptime CI run ${id} is not finished and has no start time`)
-        unsettled.push({ id, started })
+        // When it started is when its job began: Uptime CI runs one check at a time and a check can outlast the
+        // 5-minute schedule in an outage, so the next run is created (GitHub's run_started_at) before the check
+        // before it ends; that time would stop every sync of the outage. A run none of whose jobs has begun
+        // holds no result yet.
+        const begun = (jobs || []).filter((j) => j.status === 'in_progress' || j.status === 'completed' || j.conclusion)
+        const waiting = !begun.length && ['queued', 'waiting', 'pending', 'requested'].includes(first?.status)
+        if (!waiting) {
+          const starts = begun.map((j) => Date.parse(j.started_at) || 0)
+          const started = (starts.length && starts.every(Boolean) ? Math.min(...starts) : Date.parse(first?.run_started_at || first?.created_at) || 0) / 1000
+          if (!started) throw new Error(`Uptime CI run ${id} is not finished and has no start time`)
+          unsettled.push({ id, started })
+        }
       }
     }
+    if (end && number) numberOf.set(end, number)
     return end
   }))).filter(Boolean)
   // the trigger's known success holds even when the list already shows a later attempt of it (eighth Codex review)
   const numbers = []
   const listedRun = (r) => {
     if (r.run_number) numbers.push(Number(r.run_number))
-    return { id: String(r.id), success: (r.run_attempt === 1 && r.conclusion === 'success') || (!!triggerSuccess && String(r.id) === String(trigger)) }
+    return { id: String(r.id), number: Number(r.run_number) || 0, success: (r.run_attempt === 1 && r.conclusion === 'success') || (!!triggerSuccess && String(r.id) === String(trigger)) }
   }
   // No status filter: GitHub filters by the latest attempt. After a long run of failed checks the recent page holds
   // no success, so older pages are read until one does: the hourly sync can still post "still working on it" and
@@ -106,8 +117,9 @@ export async function checkEnds(get, trigger, since = 0, triggerSuccess = false,
   // up one by one per workflow; a gap stops the sync and the next one reads the list again.
   if (trigger) {
     const listed = looked.has(String(trigger))
-    for (const end of await endsOf([{ id: String(trigger), success: !!triggerSuccess }])) {
-      if (!listed && triggerNumber && !(numbers.length && Math.max(...numbers) >= triggerNumber - 1)) {
+    for (const end of await endsOf([{ id: String(trigger), success: !!triggerSuccess, number: triggerNumber }])) {
+      // (tenth Codex review: a higher number listed proves nothing about the run just before the trigger)
+      if (!listed && triggerNumber && !numbers.includes(triggerNumber - 1)) {
         throw new Error(`Uptime CI run #${triggerNumber} is not listed yet and neither is the run before it: the next sync reads the list again`)
       }
       if (!ends.size || end >= Math.min(...ends)) ends.add(end)
@@ -117,6 +129,20 @@ export async function checkEnds(get, trigger, since = 0, triggerSuccess = false,
   const before = unsettled.filter((u) => latest > u.started)
   if (before.length) throw new Error(`Uptime CI run ${before[0].id} is not finished but a check that ended after it started is: the next sync reads it again`)
   if (!ends.size) throw new Error('no successful Uptime CI check found')
+  // A RUN NUMBER MISSING ABOVE THE MARK (tenth Codex review): the list skipped a run (it lags, or the run is on
+  // another branch), and its result is unknown, so no streak may be carried across it. Only the checks after the
+  // newest missing number are handed on: a service whose mark is older then starts its streak again (breakGaps),
+  // which only ever delays a change by a check. Once the mark is past the gap, the gap no longer matters.
+  const seen = new Set([...numbers, ...(triggerNumber ? [triggerNumber] : [])])
+  if (seen.size > 1) {
+    const markNumber = Math.max(0, ...[...numberOf].filter(([e]) => since && e <= since).map(([, n]) => n))
+    const top = Math.max(...seen)
+    const floor = Math.max(markNumber, Math.min(...seen))
+    let gap = 0
+    for (let n = top - 1; n > floor; n--) if (!seen.has(n)) { gap = n; break }
+    if (gap) for (const e of [...ends]) if ((numberOf.get(e) ?? Infinity) < gap) ends.delete(e)
+  }
+  if (!ends.size) throw new Error('no successful Uptime CI check after a missing run')
   const sorted = [...ends].sort((a, b) => a - b)
   // checks before the mark are counted already; the latest one always stays (the hourly safety net judges it)
   return since ? sorted.filter((e, i) => e >= since || i === sorted.length - 1) : sorted

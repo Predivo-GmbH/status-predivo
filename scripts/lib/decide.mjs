@@ -47,7 +47,10 @@ export function contentFailure(slug, verdict, code, cfg) {
 export function decide(state, verdicts, now, opts = {}) {
   const next = structuredClone(state || {})
   const actions = []
-  const failingSlugs = Object.entries(verdicts).filter(([, v]) => v !== 'up').map(([k]) => k)
+  // a failure from before that service's resolution is ignored below, so it does not corroborate another
+  // service's failure either (tenth Codex review: it ended a content hold and opened an incident)
+  const ignored = (slug) => opts.check && next[slug]?.lastResolved?.at && opts.check * 1000 <= Date.parse(next[slug].lastResolved.at)
+  const failingSlugs = Object.entries(verdicts).filter(([k, v]) => v !== 'up' && !ignored(k)).map(([k]) => k)
   for (const [slug, verdict] of Object.entries(verdicts)) {
     const known = !!next[slug]
     if (!COMPONENT[verdict]) throw new Error(`unknown verdict "${verdict}" for ${slug}`)
@@ -58,6 +61,14 @@ export function decide(state, verdicts, now, opts = {}) {
     // subscribers were emailed about services that had already answered again. A record written before this
     // rule carries no check: what it reads first it may already have counted, so it only takes over the mark.
     // Results older than the ones already counted change nothing.
+    // THE CHECK AT THE MARK, READ FROM ITS OWN FILE (tenth Codex review): a mark stored before verdicts came from
+    // history/<slug>.yml may carry a verdict read from a lagging summary.json. When that check's own file
+    // contradicts the stored streak, the streak restarts at that check (counted once, as 1), and a recovery ends a
+    // content hold, before any newer check is counted on top of it.
+    if (opts.check && s.check === opts.check && (failing ? s.up > 0 : s.down > 0)) {
+      if (failing) { s.up = 0; s.down = 1 } else { s.down = 0; s.up = 1 }
+      if (!failing && s.held) { s.lastHeld = { since: s.held.since, until: now }; delete s.held }
+    }
     // A catch-up check (opts.replay, an older one in a batch) that is already counted is not judged again at all.
     if (opts.check && (s.check > opts.check || (opts.replay && s.check >= opts.check))) continue
     // (a verdict that contradicts such a record's streak was certainly not counted yet)

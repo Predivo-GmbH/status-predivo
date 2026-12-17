@@ -318,3 +318,71 @@ test('R9-5: a trigger the list does not show yet may not jump over runs the list
   await assert.rejects(checkEnds(get, '3', 0, true, 12), /not listed yet/)
   assert.deepEqual(await checkEnds(get, '3', 0, true, 11), [at('07:21:00'), at('07:31:00')])
 })
+
+// Found in our own review of round 9 (17.12.2026): Uptime CI runs one at a time and a check can outlast the
+// 5-minute schedule in an outage, so the next run is created (and GitHub calls it "started") before the check
+// before it ends. Its job's own start decides, and a run whose job has not begun holds no result yet.
+test('R10-1: a run queued behind the check before it does not stop the sync', async () => {
+  const list = (first, jobs3) => async (path) => {
+    if (path.includes('/workflows/')) return { workflow_runs: [{ id: 3, run_attempt: 1, conclusion: null }, { id: 2, run_attempt: 1, conclusion: 'success' }] }
+    if (path.endsWith('/attempts/1')) return first
+    return { jobs: path.includes('/runs/3/') ? jobs3 : [job('07:31:00')] }
+  }
+  // created at 07:30 while run 2 still ran, waiting for it: nothing has begun
+  assert.deepEqual(await checkEnds(list({ status: 'queued', conclusion: null, run_started_at: '2026-12-17T07:30:00Z' }, [])), [at('07:31:00')])
+  // its job began after run 2's check ended
+  const begun = [{ status: 'in_progress', conclusion: null, started_at: '2026-12-17T07:31:10Z', steps: [] }]
+  assert.deepEqual(await checkEnds(list({ status: 'in_progress', conclusion: null, run_started_at: '2026-12-17T07:30:00Z' }, begun)), [at('07:31:00')])
+  // its job began before run 2's check ended: it may hold an older result, so the sync stops
+  const early = [{ status: 'in_progress', conclusion: null, started_at: '2026-12-17T07:30:30Z', steps: [] }]
+  await assert.rejects(checkEnds(list({ status: 'in_progress', conclusion: null, run_started_at: '2026-12-17T07:30:00Z' }, early)), /not finished/)
+})
+
+test('R10-2: a higher run number listed does not stand in for the run just before an unlisted trigger', async () => {
+  const get = async (path) => {
+    if (path.includes('/workflows/')) return { workflow_runs: [{ id: 13, run_number: 13, run_attempt: 1, conclusion: 'cancelled' }, { id: 10, run_number: 10, run_attempt: 1, conclusion: 'success' }] }
+    return { jobs: [job(path.includes('/runs/12/') ? '07:31:00' : '07:21:00')] }
+  }
+  await assert.rejects(checkEnds(get, '12', 0, true, 12), /not listed yet/)
+})
+
+test('R10-3: a failure from before its own resolution does not end another service\'s content hold', () => {
+  const state = {
+    website: { down: 1, up: 0, component: 'operational', incident: null, lastResolved: null, check: at('07:00:00'), held: { since: '2026-12-17T07:00:00Z' } },
+    email: { down: 0, up: 0, component: 'operational', incident: null, lastResolved: { id: 'i1', at: '2026-12-17T07:06:00Z' }, check: at('07:00:00') },
+  }
+  const r = decide(state, { website: 'down', email: 'down' }, '2026-12-17T07:06:30Z', { check: at('07:05:00'), content: { website: true } })
+  assert.ok(r.actions.some((a) => a.type === 'hold' && a.slug === 'website'), JSON.stringify(r.actions))
+  assert.ok(!r.actions.some((a) => a.type === 'open' || a.type === 'reopen'))
+})
+
+test('R10-4: a run number missing above the mark: only the checks after it are handed on (the streak starts again)', async () => {
+  const runs = [{ id: 12, run_number: 12, run_attempt: 1, conclusion: 'success' }, { id: 10, run_number: 10, run_attempt: 1, conclusion: 'success' }, { id: 9, run_number: 9, run_attempt: 1, conclusion: 'success' }]
+  const ends = { 12: '07:31:00', 10: '07:21:00', 9: '07:16:00' }
+  const get = async (path) => path.includes('/workflows/') ? { workflow_runs: runs } : { jobs: [job(ends[path.match(/runs\/(\d+)\//)[1]])] }
+  assert.deepEqual(await checkEnds(get, '', at('07:16:00')), [at('07:31:00')])
+  // the stored mark (07:16) is not among them, so breakGaps starts that service's streak again
+  const s = breakGaps({ website: { down: 1, up: 0, check: at('07:16:00') } }, [at('07:31:00')], { website: 'c1' })
+  assert.equal(s.website.down, 0)
+  // no number missing: every check after the mark is handed on
+  const whole = async (path) => path.includes('/workflows/') ? { workflow_runs: [{ id: 11, run_number: 11, run_attempt: 1, conclusion: 'failure' }, ...runs] } : get(path)
+  assert.deepEqual(await checkEnds(whole, '', at('07:16:00')), [at('07:16:00'), at('07:21:00'), at('07:31:00')])
+  // a gap below the mark is already behind us
+  const low = [{ id: 12, run_number: 12, run_attempt: 1, conclusion: 'success' }, { id: 11, run_number: 11, run_attempt: 1, conclusion: 'success' }, { id: 9, run_number: 9, run_attempt: 1, conclusion: 'success' }]
+  const lowEnds = { 12: '07:31:00', 11: '07:26:00', 9: '07:16:00' }
+  const below = async (path) => path.includes('/workflows/') ? { workflow_runs: low } : { jobs: [job(lowEnds[path.match(/runs\/(\d+)\//)[1]])] }
+  assert.deepEqual(await checkEnds(below, '', at('07:26:00')), [at('07:26:00'), at('07:31:00')])
+})
+
+test('R10-5: a stored streak the check\'s own file contradicts at the mark restarts there (no open on one failure)', () => {
+  const state = { website: { down: 1, up: 0, component: 'operational', incident: null, lastResolved: null, check: 100 } }
+  let s = decide(state, { website: 'up' }, '2026-12-17T07:05:00Z', { check: 100, replay: true }).state
+  assert.equal(s.website.down, 0)
+  assert.equal(s.website.up, 1)
+  const r = decide(s, { website: 'down' }, '2026-12-17T07:05:00Z', { check: 200 })
+  assert.equal(r.state.website.down, 1)
+  assert.ok(!r.actions.some((a) => a.type === 'open' || a.type === 'reopen'))
+  // the same verdict as the stored streak changes nothing
+  const same = decide(state, { website: 'down' }, '2026-12-17T07:05:00Z', { check: 100, replay: true }).state
+  assert.equal(same.website.down, 1)
+})
