@@ -2,6 +2,7 @@
 // and post-update.mjs (layers B and C): the Statuspage API and the incident state on the
 // incident-state branch (GitHub contents API, sha-checked so two runs never overwrite each other).
 import fs from 'fs'
+import { pickVerdicts } from './decide.mjs'
 
 export const cfg = JSON.parse(fs.readFileSync('statuspage.json', 'utf8'))
 
@@ -49,8 +50,13 @@ export async function saveState(state, sha) {
   if (r.status !== 200 && r.status !== 201) throw new Error(`could not save ${FILE}: HTTP ${r.status} ${JSON.stringify(r.j).slice(0, 160)}`)
 }
 
-/** Upptime's latest verdict per mapped service: { slug: 'up' | 'down' | 'degraded' } */
-export function verdicts() {
-  const summary = JSON.parse(fs.readFileSync('history/summary.json', 'utf8'))
-  return Object.fromEntries(summary.filter((s) => cfg.components[s.slug]).map((s) => [s.slug, s.status]))
+/**
+ * Upptime's verdict per mapped service in the history/ under dir: { slug: 'up' | 'down' | 'degraded' }.
+ * Each service's own file first, since the check writes it (decide.mjs pickVerdicts says why).
+ */
+export function verdicts(dir = '.') {
+  const read = (f) => { try { return fs.readFileSync(`${dir}/history/${f}`, 'utf8') } catch { return null } }
+  const summary = JSON.parse(read('summary.json') || '[]')
+  const own = Object.fromEntries(Object.keys(cfg.components).map((slug) => [slug, ((read(`${slug}.yml`) || '').match(/^status:\s*(\w+)/m) || [])[1] || null]))
+  return pickVerdicts(summary, own, cfg.components)
 }

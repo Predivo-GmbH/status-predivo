@@ -18,9 +18,9 @@ import { decide, contentFailure, undoAction } from './lib/decide.mjs'
 import { guard, compose, TEMPLATES } from './lib/guard.mjs'
 import { cfg, sp, loadState, saveState, verdicts as readVerdicts } from './lib/io.mjs'
 
-/** The HTTP code Upptime recorded for a service (history/<slug>.yml, "code: 200"), or null. */
-function lastCode(slug) {
-  try { return Number((fs.readFileSync(`history/${slug}.yml`, 'utf8').match(/^code:\s*(\d+)/m) || [])[1]) || null } catch { return null }
+/** The HTTP code Upptime recorded for a service (<dir>/history/<slug>.yml, "code: 200"), or null. */
+function lastCode(slug, dir = '.') {
+  try { return Number((fs.readFileSync(`${dir}/history/${slug}.yml`, 'utf8').match(/^code:\s*(\d+)/m) || [])[1]) || null } catch { return null }
 }
 
 const DRY = process.argv.includes('--dry-run')
@@ -92,7 +92,11 @@ async function drill() {
 
 // ---- the normal run ---------------------------------------------------------------------------------------
 async function run() {
-  const verdicts = readVerdicts()
+  // Every recent check, oldest first (last-check.mjs ats): the workflow put each one's history/ under checks/<at>/.
+  // Without that list (an older workflow, or a dry run here) the one check pinned in history/ is used, as before.
+  const ats = (process.env.CHECK_ATS || '').split(/\s+/).map(Number).filter(Boolean).sort((a, b) => a - b)
+  const checks = ats.length ? ats.map((at) => ({ at, dir: `checks/${at}` })) : [{ at: Number(process.env.CHECK_AT) || undefined, dir: '.' }]
+  if (!DRY && checks.some((c) => !c.at)) throw new Error('CHECK_AT is missing: without it one check could be counted twice')
   const { state, sha } = DRY ? { state: {}, sha: null } : await loadState()
 
   // reconcile with what a person (or the AI, layer C) did on Statuspage since the last run
@@ -107,29 +111,33 @@ async function run() {
   }
 
   const now = new Date().toISOString()
-  const content = Object.fromEntries(Object.entries(verdicts).filter(([slug, v]) => contentFailure(slug, v, lastCode(slug), cfg)).map(([slug]) => [slug, true]))
-  // when the check behind these verdicts ended; the workflow pins history/ to that moment
-  const check = Number(process.env.CHECK_AT) || undefined
-  if (!check && !DRY) throw new Error('CHECK_AT is missing: without it one check could be counted twice')
-  const { state: next, actions } = decide(state, verdicts, now, { content, check })
-  console.log(`verdicts: ${Object.entries(verdicts).map(([k, v]) => `${k}=${v}`).join(', ')} | actions: ${actions.map((a) => `${a.type}:${a.slug}`).join(', ') || 'none'}`)
   // Save what was done even when an action fails halfway: otherwise the next run would not know an
   // incident is already open and would open a second one.
-  // decide() gives each service at most one action per run, so a failed action is undone by keeping
-  // that service's previous state: the next run sees the same situation and tries again.
+  // decide() gives each service at most one action per check, so a failed action is undone by keeping
+  // that service's previous state, and no later check is counted in this run: the next run sees the same
+  // situation and tries again.
+  let current = state
   let failure = null
-  for (const a of actions) {
-    try {
-      const id = await apply(a, cfg.components[a.slug])
-      if (a.type === 'open') next[a.slug].incident.id = id
-    } catch (e) {
-      failure = failure || e
-      console.error(`::error::${a.type} ${a.slug} failed: ${e.message}`)
-      next[a.slug] = undoAction(state[a.slug], next[a.slug])
-      if (!next[a.slug]) delete next[a.slug]
+  for (const { at, dir } of checks) {
+    const verdicts = readVerdicts(dir)
+    const content = Object.fromEntries(Object.entries(verdicts).filter(([slug, v]) => contentFailure(slug, v, lastCode(slug, dir), cfg)).map(([slug]) => [slug, true]))
+    const { state: next, actions } = decide(current, verdicts, now, { content, check: at })
+    console.log(`check ${at ? new Date(at * 1000).toISOString() : '(none)'}: ${Object.entries(verdicts).map(([k, v]) => `${k}=${v}`).join(', ')} | actions: ${actions.map((a) => `${a.type}:${a.slug}`).join(', ') || 'none'}`)
+    for (const a of actions) {
+      try {
+        const id = await apply(a, cfg.components[a.slug])
+        if (a.type === 'open') next[a.slug].incident.id = id
+      } catch (e) {
+        failure = failure || e
+        console.error(`::error::${a.type} ${a.slug} failed: ${e.message}`)
+        next[a.slug] = undoAction(current[a.slug], next[a.slug])
+        if (!next[a.slug]) delete next[a.slug]
+      }
     }
+    current = next
+    if (failure) break
   }
-  if (!DRY) await saveState(next, sha)
+  if (!DRY) await saveState(current, sha)
   if (failure) throw failure
 }
 

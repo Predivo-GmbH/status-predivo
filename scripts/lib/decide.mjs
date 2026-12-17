@@ -119,6 +119,21 @@ export function decide(state, verdicts, now, opts = {}) {
 }
 
 /**
+ * Pure: the verdict of ONE check per mapped service (17.12.2026, Codex on status-mitchind#32). The check itself
+ * writes history/<slug>.yml ("status: up"); summary.json is rewritten by another workflow and can lag behind it
+ * (status-mitchind commit 2b9d5007: website.yml up, summary.json down). Read from summary.json, an earlier failure could be
+ * stamped with a newer check's time and counted twice. summary.json is only used for a service whose own file
+ * names no status.
+ * @param {Array<{slug: string, status: string}>} summary   history/summary.json
+ * @param {object} own         { [slug]: status from history/<slug>.yml, or null }
+ * @param {object} components  statuspage.json components: { [slug]: componentId }
+ */
+export function pickVerdicts(summary, own, components) {
+  const listed = Object.fromEntries((summary || []).map((s) => [s.slug, s.status]))
+  return Object.fromEntries(Object.keys(components || {}).map((slug) => [slug, own?.[slug] || listed[slug]]).filter(([, v]) => v))
+}
+
+/**
  * Pure: what is kept for a service whose public action failed: the incident as it was, so the action is
  * tried again, and the checks as counted, so the retry needs no further check.
  */

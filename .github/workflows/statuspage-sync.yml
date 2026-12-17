@@ -38,28 +38,37 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: 22
-      # ONE CHECK, ONE SET OF RESULTS (13.12.2026): ask which Uptime CI check finished last (scripts/last-check.mjs),
-      # then read history/ exactly as it stood when it ended. Fetched after asking, so its commits are there.
-      - name: The last finished check
+      # ONE CHECK, ONE SET OF RESULTS (13.12.2026): ask which Uptime CI checks finished (scripts/last-check.mjs),
+      # then read history/ exactly as it stood when each one ended. Fetched after asking, so their commits are there.
+      # EVERY CHECK IN ORDER (17.12.2026): two checks can end before one sync asks; each gets its own copy under
+      # checks/<end>/ and incident-sync counts them oldest first, so neither is skipped.
+      - name: The finished checks
         id: check
         if: ${{ !inputs.drill }}
         env:
           GH_TOKEN: ${{ github.token }}
           TRIGGER: ${{ github.event.workflow_run.head_branch == 'master' && github.event.workflow_run.id || '' }}
         run: node scripts/last-check.mjs
-      - name: Its results
+      - name: Their results
         if: ${{ !inputs.drill }}
         env:
-          END: ${{ steps.check.outputs.end }}
+          ATS: ${{ steps.check.outputs.ats }}
         run: |
           git fetch -q origin master
-          rev=$(git rev-list -1 --first-parent --before="$END" FETCH_HEAD)
-          # a check from before the 500 commits checked out: fetch the whole history
-          if [ -z "$rev" ]; then
-            git fetch -q --unshallow origin master
-            rev=$(git rev-list -1 --first-parent --before="$END" FETCH_HEAD)
-          fi
-          test -n "$rev"
+          test -n "$ATS"
+          for at in $ATS; do
+            end=$(date -u -d "@$at" +%Y-%m-%dT%H:%M:%SZ)
+            rev=$(git rev-list -1 --first-parent --before="$end" FETCH_HEAD)
+            # a check from before the 500 commits checked out: fetch the whole history
+            if [ -z "$rev" ] && [ "$(git rev-parse --is-shallow-repository)" = true ]; then
+              git fetch -q --unshallow origin master
+              rev=$(git rev-list -1 --first-parent --before="$end" FETCH_HEAD)
+            fi
+            test -n "$rev"
+            mkdir -p "checks/$at"
+            git archive "$rev" history | tar -x -C "checks/$at"
+          done
+          # history/ itself shows the last check, as before
           git checkout "$rev" -- history
       # the rules and the guard are tested before every run: an untested change never reaches the page
       - name: Rules and guard (offline tests)
@@ -69,4 +78,5 @@ jobs:
           STATUSPAGE_API_KEY: ${{ secrets.STATUSPAGE_API_KEY }}
           GITHUB_TOKEN: ${{ github.token }}
           CHECK_AT: ${{ steps.check.outputs.at }}
+          CHECK_ATS: ${{ steps.check.outputs.ats }}
         run: node scripts/incident-sync.mjs ${{ inputs.drill && '--drill' || '' }}

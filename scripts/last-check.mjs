@@ -5,7 +5,13 @@
 // runner's clock, like Upptime's commit times; GitHub's own run times do not, and could cut off a run's last
 // commits. The recent runs are compared by when they ENDED, since GitHub lists them by when they were created.
 //
-//   node scripts/last-check.mjs   writes end=<ISO> and at=<epoch seconds> to GITHUB_OUTPUT
+// EVERY CHECK, IN THE ORDER THEY ENDED (17.12.2026, Codex on status-mitchind#32). When two checks end before a
+// sync asks, taking only the newer one skips the older one for good: a failure streak or a recovery goes
+// uncounted. So the sync gets every check the runs it reads hold, oldest first, and counts each one it has not
+// counted yet (decide() skips what it already counted, so handing it the same check again changes nothing).
+//
+//   node scripts/last-check.mjs   writes end=<ISO> and at=<epoch seconds> of the last check, and
+//                                 ats=<every check's end in epoch seconds, oldest first> to GITHUB_OUTPUT
 import fs from 'fs'
 import { pathToFileURL } from 'url'
 
@@ -21,27 +27,33 @@ export function checkEnd(jobs) {
 }
 
 /**
+ * Every successful first-attempt check the runs read hold, as end times (epoch seconds), oldest first.
  * @param {(path: string) => Promise<object>} get  GitHub API, relative to the repository
  * @param {string} [trigger]  id of the Uptime CI run that started this sync; the list may not show it yet
  */
-export async function lastCheck(get, trigger) {
-  const latestEnd = async (ids) => Math.max(0, ...await Promise.all(ids.map(async (id) => checkEnd((await get(`/actions/runs/${id}/attempts/1/jobs`)).jobs))))
+export async function checkEnds(get, trigger) {
+  const endsOf = async (ids) => (await Promise.all(ids.map(async (id) => checkEnd((await get(`/actions/runs/${id}/attempts/1/jobs`)).jobs)))).filter(Boolean)
   // No status filter: GitHub filters by the latest attempt. After a long run of failed checks the recent page holds
   // no success, so older pages are read until one does: the hourly sync can still post "still working on it" and
   // retry a failed action. One page beyond that one is read too: pages are in creation order, so a check that
   // ended later can sit just past the boundary.
-  let listed = 0
+  const ends = new Set()
   for (let page = 1; page <= PAGES; page++) {
     const { workflow_runs: runs } = await get(`/actions/workflows/uptime.yml/runs?branch=master&per_page=${RECENT}&page=${page}`)
-    const found = listed
+    const found = ends.size
     // a run that was never re-run and did not succeed needs no look at its jobs (API allowance in a long outage)
-    listed = Math.max(listed, await latestEnd(runs.filter((r) => r.run_attempt > 1 || r.conclusion === 'success').map((r) => String(r.id))))
+    for (const end of await endsOf(runs.filter((r) => r.run_attempt > 1 || r.conclusion === 'success').map((r) => String(r.id)))) ends.add(end)
     if (found || !runs.length) break
   }
-  // the triggering run is compared with what the list holds; an old one never stands in for it
-  const end = Math.max(listed, trigger ? await latestEnd([String(trigger)]) : 0)
-  if (!end) throw new Error('no successful Uptime CI check found')
-  return end
+  // the triggering run is added to what the list holds; an old one never stands in for a newer check
+  if (trigger) for (const end of await endsOf([String(trigger)])) ends.add(end)
+  if (!ends.size) throw new Error('no successful Uptime CI check found')
+  return [...ends].sort((a, b) => a - b)
+}
+
+/** The check that ended last (epoch seconds). */
+export async function lastCheck(get, trigger) {
+  return (await checkEnds(get, trigger)).at(-1)
 }
 
 async function get(path) {
@@ -53,8 +65,9 @@ async function get(path) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const at = await lastCheck(get, process.env.TRIGGER)
-  const out = `end=${new Date(at * 1000).toISOString()}\nat=${at}\n`
+  const ats = await checkEnds(get, process.env.TRIGGER)
+  const at = ats.at(-1)
+  const out = `end=${new Date(at * 1000).toISOString()}\nat=${at}\nats=${ats.join(' ')}\n`
   console.log(out.trim())
   if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, out)
 }
