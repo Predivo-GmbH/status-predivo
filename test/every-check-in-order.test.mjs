@@ -4,7 +4,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { checkEnds, lastCheck, oldestMark, RECENT } from '../scripts/last-check.mjs'
-import { decide, pickVerdicts, plan, OPEN_AFTER, CONTENT_HOLD_MIN } from '../scripts/lib/decide.mjs'
+import { decide, pickVerdicts, plan, breakGaps, breakMissing, OPEN_AFTER, CONTENT_HOLD_MIN } from '../scripts/lib/decide.mjs'
 
 const job = (time, conclusion = 'success') => ({ conclusion, steps: [{ completed_at: `2026-12-17T${time}Z` }] })
 const at = (time) => Date.parse(`2026-12-17T${time}Z`) / 1000
@@ -69,13 +69,40 @@ test('a record without a check mark takes only the latest check of a batch (no r
   assert.deepEqual(p, [{ check: at('07:10:00'), at: '2026-12-17T07:11:00Z', replay: false }])
 })
 
-test('an older check is judged at its own end, only the latest at the clock', () => {
+test('older checks are catch-up, only the latest is judged in full', () => {
   const marked = { website: { down: 0, up: 1, check: at('06:55:00') } }
   const p = plan(marked, [at('07:05:00'), at('07:00:00')], '2026-12-17T07:11:00Z')
   assert.deepEqual(p, [
-    { check: at('07:00:00'), at: '2026-12-17T07:00:00.000Z', replay: true },
+    { check: at('07:00:00'), at: '2026-12-17T07:11:00Z', replay: true },
     { check: at('07:05:00'), at: '2026-12-17T07:11:00Z', replay: false },
   ])
+})
+
+test('a catch-up check only counts: no action, no colour, no hold, even against an open incident', () => {
+  const s = { website: { down: 0, up: 0, component: 'major_outage', incident: { id: 'i1', status: 'investigating', lastPostAt: '2026-12-17T05:00:00Z' }, lastResolved: null, check: at('07:00:00') } }
+  const r = decide(s, { website: 'up' }, '2026-12-17T07:11:00Z', { check: at('07:05:00'), replay: true, content: { website: true } })
+  assert.deepEqual(r.actions, [])
+  assert.equal(r.state.website.up, 1)
+  assert.equal(r.state.website.incident.status, 'investigating')
+  assert.equal(r.state.website.component, 'major_outage')
+})
+
+test('a retired service without a mark does not stop catch-up for the mapped ones', () => {
+  const p = plan({ website: { check: at('07:00:00') }, retired: { down: 1 } }, [at('07:05:00'), at('07:10:00')], 'now', { website: 'c1' })
+  assert.equal(p.length, 2)
+})
+
+test('a streak is not carried across checks nobody read', () => {
+  const s = { website: { down: 1, up: 0, check: at('06:00:00') }, signin: { down: 1, up: 0, check: at('07:05:00') } }
+  const r = breakGaps(s, [at('07:05:00'), at('07:10:00')], { website: 'a', signin: 'b' })
+  assert.equal(r.website.down, 0) // its mark was not in what was read: start again
+  assert.equal(r.signin.down, 1) // its mark was read: the streak holds
+})
+
+test('a catch-up snapshot without a verdict for a service breaks its streak', () => {
+  const r = breakMissing({ website: { down: 1, up: 0 }, signin: { down: 1, up: 0 } }, { signin: 'down' }, { website: 'a', signin: 'b' })
+  assert.equal(r.website.down, 0)
+  assert.equal(r.signin.down, 1)
 })
 
 test('a held content failure already counted is not re-judged later: the recovery only ends the hold', () => {
@@ -118,4 +145,12 @@ test('the oldest mark ignores unmapped services and is 0 while any record has no
   assert.equal(oldestMark({ website: { check: 5 }, signin: { check: 3 }, old: { check: 1 } }, { website: 'a', signin: 'b' }), 3)
   assert.equal(oldestMark({ website: { check: 5 }, signin: {} }, { website: 'a', signin: 'b' }), 0)
   assert.equal(oldestMark({}, { website: 'a' }), 0)
+})
+
+test('every script parses (incident-sync.mjs is not imported by any test, so a syntax error would only show on GitHub)', async () => {
+  const { spawnSync } = await import('node:child_process')
+  for (const f of ['scripts/incident-sync.mjs', 'scripts/last-check.mjs', 'scripts/post-update.mjs']) {
+    const r = spawnSync(process.execPath, ['--check', f], { encoding: 'utf8' })
+    assert.equal(r.status, 0, f + ': ' + r.stderr)
+  }
 })

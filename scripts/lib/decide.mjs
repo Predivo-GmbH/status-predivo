@@ -66,6 +66,10 @@ export function decide(state, verdicts, now, opts = {}) {
     if (opts.check) s.check = opts.check
     if (failing) s.up = 0; else s.down = 0
     if (counts) { if (failing) s.down += 1; else s.up += 1 }
+    // A CATCH-UP CHECK ONLY COUNTS (17.12.2026, third Codex review of status-mitchind#32): it moves the streaks
+    // and nothing else - no colour, no incident action, no hold, no timer. Only the latest check of a batch is
+    // judged in full, at the clock, against the incident as Statuspage shows it now.
+    if (opts.replay) continue
 
     // what the service should show: red only after OPEN_AFTER failures, green on the first good check
     let wantComponent = s.component
@@ -122,25 +126,51 @@ export function decide(state, verdicts, now, opts = {}) {
 export const VERDICTS = Object.keys(COMPONENT)
 
 /**
- * Pure: which of a batch of checks are counted, and at what time each is judged (17.12.2026, Codex on #32).
- *   - a record written before check marks existed cannot tell which older checks it already counted, so
- *     while one exists only the latest check is used (as before); after that run every record has a mark;
- *   - an older check is judged at its OWN end time (replay): a hold, the 60-minute silence or the reopen
- *     window never fires on a result that is already history. Only the latest check is judged at the clock,
- *     which keeps the hourly safety net ("still working on it", the end of a content hold).
- * @param {object} state  the stored state
- * @param {number[]} ats  check end times, epoch seconds
- * @param {string} now    ISO time of this run
+ * Pure: which of a batch of checks are used (17.12.2026, Codex on status-mitchind#32).
+ *   - a mapped service's record written before check marks existed cannot tell which older checks it already
+ *     counted, so while one exists only the latest check is used (as before); after that run all have a mark;
+ *   - the older checks are catch-up (replay): they only count (decide). The latest is judged in full at `now`.
+ * @param {object} state       the stored state
+ * @param {number[]} ats       check end times, epoch seconds
+ * @param {string} now         ISO time of this run
+ * @param {object} components  statuspage.json components: only mapped services decide (retired ones are ignored)
  * @returns {Array<{check: number|undefined, at: string, replay: boolean}>}
  */
-export function plan(state, ats, now) {
+export function plan(state, ats, now, components) {
   const sorted = [...new Set((ats || []).filter(Boolean))].sort((a, b) => a - b)
   if (!sorted.length) return [{ check: undefined, at: now, replay: false }]
-  const legacy = Object.values(state || {}).some((s) => !s.check)
+  const legacy = Object.entries(state || {}).some(([slug, s]) => (!components || components[slug]) && !s.check)
   const used = legacy ? sorted.slice(-1) : sorted
-  return used.map((check, i) => (i === used.length - 1
-    ? { check, at: now, replay: false }
-    : { check, at: new Date(check * 1000).toISOString(), replay: true }))
+  return used.map((check, i) => ({ check, at: now, replay: i < used.length - 1 }))
+}
+
+/**
+ * Pure: a streak is never carried across checks nobody saw (17.12.2026, Codex on status-mitchind#32). Before a
+ * batch: a mapped service whose stored mark is older than the batch's first check and not in the list (the
+ * history between them was not read: too many pages, or the state could not be read when listing) starts its
+ * streaks again. Within a batch: a catch-up snapshot with no verdict for a service does the same.
+ * Starting again only ever delays a change of state by a few checks; it never opens or closes anything.
+ * @returns {object} a new state
+ */
+export function breakGaps(state, ats, components) {
+  const next = structuredClone(state || {})
+  const listed = new Set((ats || []).filter(Boolean))
+  const first = Math.min(...listed)
+  for (const [slug, s] of Object.entries(next)) {
+    if (components && !components[slug]) continue
+    if (s.check && s.check < first && !listed.has(s.check)) { s.down = 0; s.up = 0 }
+  }
+  return next
+}
+
+/** Pure: a catch-up snapshot that names no verdict for a tracked, mapped service breaks that service's streaks. */
+export function breakMissing(state, verdicts, components) {
+  const next = structuredClone(state || {})
+  for (const [slug, s] of Object.entries(next)) {
+    if (components && !components[slug]) continue
+    if (!verdicts[slug]) { s.down = 0; s.up = 0 }
+  }
+  return next
 }
 
 /**
