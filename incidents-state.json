@@ -1,62 +1,62 @@
 {
   "website": {
-    "down": 2,
-    "up": 0,
-    "component": "major_outage",
+    "down": 0,
+    "up": 1,
+    "component": "operational",
     "incident": {
       "id": "9vgqh436kj73",
-      "status": "investigating",
+      "status": "monitoring",
       "kind": "down",
-      "lastPostAt": "2026-12-17T22:00:41.187Z"
+      "lastPostAt": "2026-12-17T22:01:19.912Z"
     },
     "lastResolved": null,
-    "check": 1797544820
+    "check": 1797544855
   },
   "client-portal": {
-    "down": 2,
-    "up": 0,
-    "component": "major_outage",
+    "down": 0,
+    "up": 1,
+    "component": "operational",
     "incident": {
       "id": "57tm1dzst5pd",
-      "status": "investigating",
+      "status": "monitoring",
       "kind": "down",
-      "lastPostAt": "2026-12-17T22:00:41.187Z"
+      "lastPostAt": "2026-12-17T22:01:19.912Z"
     },
     "lastResolved": null,
-    "check": 1797544820
+    "check": 1797544855
   },
   "contact-form": {
-    "down": 2,
-    "up": 0,
-    "component": "major_outage",
+    "down": 0,
+    "up": 1,
+    "component": "operational",
     "incident": {
       "id": "7q48r1mxf0yz",
-      "status": "investigating",
+      "status": "monitoring",
       "kind": "down",
-      "lastPostAt": "2026-12-17T22:00:41.187Z"
+      "lastPostAt": "2026-12-17T22:01:19.912Z"
     },
     "lastResolved": null,
-    "check": 1797544820
+    "check": 1797544855
   },
   "client-portal-signin": {
     "down": 0,
-    "up": 10367,
+    "up": 10368,
     "component": "operational",
     "incident": null,
     "lastResolved": null,
-    "check": 1797544820
+    "check": 1797544855
   },
   "email": {
-    "down": 2,
-    "up": 0,
-    "component": "major_outage",
+    "down": 0,
+    "up": 1,
+    "component": "operational",
     "incident": {
       "id": "c1tyzyhcw6nk",
-      "status": "investigating",
+      "status": "monitoring",
       "kind": "down",
-      "lastPostAt": "2026-12-17T22:00:41.187Z"
+      "lastPostAt": "2026-12-17T22:01:19.912Z"
     },
     "lastResolved": null,
-    "check": 1797544820
+    "check": 1797544855
   }
 }
