@@ -100,7 +100,9 @@ test('a streak is not carried across checks nobody read', () => {
 })
 
 test('a catch-up snapshot without a verdict for a service breaks its streak', () => {
-  const r = breakMissing({ website: { down: 1, up: 0 }, signin: { down: 1, up: 0 } }, { signin: 'down' }, { website: 'a', signin: 'b' })
+  const r = breakMissing({ website: { down: 1, up: 0, check: 5 }, signin: { down: 1, up: 0, check: 5 }, api: { down: 1, up: 0, check: 9 } }, { signin: 'down' }, { website: 'a', signin: 'b', api: 'c' }, 7)
+  assert.equal(r.website.check, 7) // its mark moves on
+  assert.equal(r.api.down, 1) // already counted past this snapshot: untouched
   assert.equal(r.website.down, 0)
   assert.equal(r.signin.down, 1)
 })

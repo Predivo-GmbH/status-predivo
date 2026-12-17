@@ -69,7 +69,8 @@ export function decide(state, verdicts, now, opts = {}) {
     // A CATCH-UP CHECK ONLY COUNTS (17.12.2026, third Codex review of status-mitchind#32): it moves the streaks
     // and nothing else - no colour, no incident action, no hold, no timer. Only the latest check of a batch is
     // judged in full, at the clock, against the incident as Statuspage shows it now.
-    if (opts.replay) continue
+    // (a recovery still ends a content hold, so a new failure starts a new one)
+    if (opts.replay) { if (!failing && s.held) { s.lastHeld = { since: s.held.since, until: now }; delete s.held } continue }
 
     // what the service should show: red only after OPEN_AFTER failures, green on the first good check
     let wantComponent = s.component
@@ -163,12 +164,17 @@ export function breakGaps(state, ats, components) {
   return next
 }
 
-/** Pure: a catch-up snapshot that names no verdict for a tracked, mapped service breaks that service's streaks. */
-export function breakMissing(state, verdicts, components) {
+/**
+ * Pure: a snapshot that names no verdict for a tracked, mapped service breaks that service's streaks, if the
+ * snapshot is newer than what the service already counted, and moves its mark on (so catch-up never keeps
+ * reaching back for a service that has no results).
+ */
+export function breakMissing(state, verdicts, components, check) {
   const next = structuredClone(state || {})
   for (const [slug, s] of Object.entries(next)) {
     if (components && !components[slug]) continue
-    if (!verdicts[slug]) { s.down = 0; s.up = 0 }
+    if (verdicts[slug] || !check || (s.check && s.check >= check)) continue
+    s.down = 0; s.up = 0; s.check = check
   }
   return next
 }

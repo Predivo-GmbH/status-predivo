@@ -123,13 +123,16 @@ async function run() {
     return { ...p, verdicts, content }
   })
   // The older checks only count: no public action (decide.mjs). A streak is not carried across checks nobody read.
-  let counted = read.length ? breakGaps(state, read, cfg.components) : state
+  // against the checks actually used: a plan that skips checks (a record without a mark) breaks the other streaks
+  const used = planned.map((p) => p.check).filter(Boolean)
+  let counted = used.length ? breakGaps(state, used, cfg.components) : state
   for (const { check, replay, verdicts } of batch.filter((b) => b.replay)) {
-    counted = decide(breakMissing(counted, verdicts, cfg.components), verdicts, now, { check, replay }).state
+    counted = decide(breakMissing(counted, verdicts, cfg.components, check), verdicts, now, { check, replay }).state
     console.log(`check ${new Date(check * 1000).toISOString()} (catch-up, counted only): ${Object.entries(verdicts).map(([k, v]) => `${k}=${v}`).join(', ')}`)
   }
   // The latest check is judged in full, as before.
   const { check, verdicts, content } = batch.at(-1)
+  counted = breakMissing(counted, verdicts, cfg.components, check)
   const { state: next, actions } = decide(counted, verdicts, now, { content, check })
   console.log(`check ${check ? new Date(check * 1000).toISOString() : '(none)'}: ${Object.entries(verdicts).map(([k, v]) => `${k}=${v}`).join(', ')} | actions: ${actions.map((a) => `${a.type}:${a.slug}`).join(', ') || 'none'}`)
   // Save what was done even when an action fails halfway: otherwise the next run would not know an
