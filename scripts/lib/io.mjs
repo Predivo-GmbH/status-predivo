@@ -55,7 +55,9 @@ export async function saveState(state, sha) {
  * Each service's own file first, since the check writes it (decide.mjs pickVerdicts says why).
  */
 export function verdicts(dir = '.') {
-  const read = (f) => { try { return fs.readFileSync(`${dir}/history/${f}`, 'utf8') } catch { return null } }
+  // a missing snapshot is an error, and so is any read failure other than "this file does not exist"
+  if (!fs.existsSync(`${dir}/history`)) throw new Error(`no history/ snapshot in ${dir}`)
+  const read = (f) => { try { return fs.readFileSync(`${dir}/history/${f}`, 'utf8') } catch (e) { if (e.code === 'ENOENT') return null; throw e } }
   const summary = JSON.parse(read('summary.json') || '[]')
   const own = Object.fromEntries(Object.keys(cfg.components).map((slug) => [slug, ((read(`${slug}.yml`) || '').match(/^status:\s*(\w+)/m) || [])[1] || null]))
   return pickVerdicts(summary, own, cfg.components)

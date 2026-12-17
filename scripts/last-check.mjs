@@ -34,7 +34,13 @@ export function checkEnd(jobs) {
  *                            so missed syncs are caught up check by check (bounded by PAGES); older checks are dropped
  */
 export async function checkEnds(get, trigger, since = 0) {
-  const endsOf = async (ids) => (await Promise.all(ids.map(async (id) => checkEnd((await get(`/actions/runs/${id}/attempts/1/jobs`)).jobs)))).filter(Boolean)
+  // a successful first attempt with no usable end time stops the sync: dropping it could hide a recovery
+  const endsOf = async (ids) => (await Promise.all(ids.map(async (id) => {
+    const { jobs } = await get(`/actions/runs/${id}/attempts/1/jobs`)
+    const end = checkEnd(jobs)
+    if (!end && (jobs || []).some((j) => j.conclusion === 'success')) throw new Error(`Uptime CI run ${id} succeeded but has no end time`)
+    return end
+  }))).filter(Boolean)
   // No status filter: GitHub filters by the latest attempt. After a long run of failed checks the recent page holds
   // no success, so older pages are read until one does: the hourly sync can still post "still working on it" and
   // retry a failed action. One page beyond that one is read too: pages are in creation order, so a check that

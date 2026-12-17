@@ -159,7 +159,7 @@ export function breakGaps(state, ats, components) {
   const first = Math.min(...listed)
   for (const [slug, s] of Object.entries(next)) {
     if (components && !components[slug]) continue
-    if (s.check && s.check < first && !listed.has(s.check)) { s.down = 0; s.up = 0 }
+    if (s.check && s.check < first && !listed.has(s.check)) { s.down = 0; s.up = 0; delete s.held }
   }
   return next
 }
@@ -174,7 +174,7 @@ export function breakMissing(state, verdicts, components, check) {
   for (const [slug, s] of Object.entries(next)) {
     if (components && !components[slug]) continue
     if (verdicts[slug] || !check || (s.check && s.check >= check)) continue
-    s.down = 0; s.up = 0; s.check = check
+    s.down = 0; s.up = 0; s.check = check; delete s.held // a new failure gets its own hold
   }
   return next
 }

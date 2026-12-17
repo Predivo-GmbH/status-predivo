@@ -156,3 +156,15 @@ test('every script parses (incident-sync.mjs is not imported by any test, so a s
     assert.equal(r.status, 0, f + ': ' + r.stderr)
   }
 })
+
+test('a successful check with no end time stops the sync instead of being dropped', async () => {
+  const get = api([2, 1], { 1: [job('07:21:00')], 2: [{ conclusion: 'success', steps: [{ completed_at: null }] }] })
+  await assert.rejects(checkEnds(get), /no end time/)
+})
+
+test('breaking a streak also ends a content hold', () => {
+  const r = breakMissing({ website: { down: 1, up: 0, check: 5, held: { since: 'x' } } }, {}, { website: 'a' }, 7)
+  assert.equal(r.website.held, undefined)
+  const g = breakGaps({ website: { down: 1, up: 0, check: 1, held: { since: 'x' } } }, [5, 7], { website: 'a' })
+  assert.equal(g.website.held, undefined)
+})
