@@ -58,7 +58,8 @@ export function decide(state, verdicts, now, opts = {}) {
     // subscribers were emailed about services that had already answered again. A record written before this
     // rule carries no check: what it reads first it may already have counted, so it only takes over the mark.
     // Results older than the ones already counted change nothing.
-    if (opts.check && s.check > opts.check) continue
+    // A catch-up check (opts.replay, an older one in a batch) that is already counted is not judged again at all.
+    if (opts.check && (s.check > opts.check || (opts.replay && s.check >= opts.check))) continue
     // (a verdict that contradicts such a record's streak was certainly not counted yet)
     const contradicts = failing ? s.up > 0 : s.down > 0
     const counts = !opts.check || (s.check ? opts.check > s.check : !known || contradicts)
@@ -116,6 +117,30 @@ export function decide(state, verdicts, now, opts = {}) {
     s.component = wantComponent
   }
   return { state: next, actions }
+}
+
+export const VERDICTS = Object.keys(COMPONENT)
+
+/**
+ * Pure: which of a batch of checks are counted, and at what time each is judged (17.12.2026, Codex on #32).
+ *   - a record written before check marks existed cannot tell which older checks it already counted, so
+ *     while one exists only the latest check is used (as before); after that run every record has a mark;
+ *   - an older check is judged at its OWN end time (replay): a hold, the 60-minute silence or the reopen
+ *     window never fires on a result that is already history. Only the latest check is judged at the clock,
+ *     which keeps the hourly safety net ("still working on it", the end of a content hold).
+ * @param {object} state  the stored state
+ * @param {number[]} ats  check end times, epoch seconds
+ * @param {string} now    ISO time of this run
+ * @returns {Array<{check: number|undefined, at: string, replay: boolean}>}
+ */
+export function plan(state, ats, now) {
+  const sorted = [...new Set((ats || []).filter(Boolean))].sort((a, b) => a - b)
+  if (!sorted.length) return [{ check: undefined, at: now, replay: false }]
+  const legacy = Object.values(state || {}).some((s) => !s.check)
+  const used = legacy ? sorted.slice(-1) : sorted
+  return used.map((check, i) => (i === used.length - 1
+    ? { check, at: now, replay: false }
+    : { check, at: new Date(check * 1000).toISOString(), replay: true }))
 }
 
 /**

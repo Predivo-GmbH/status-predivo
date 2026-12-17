@@ -14,7 +14,7 @@
 //   node scripts/incident-sync.mjs --drill    the end-to-end proof: a clearly labelled test incident is opened,
 //                                             moved through monitoring and resolved, with emails OFF, then deleted
 import fs from 'fs'
-import { decide, contentFailure, undoAction } from './lib/decide.mjs'
+import { decide, contentFailure, undoAction, plan, VERDICTS } from './lib/decide.mjs'
 import { guard, compose, TEMPLATES } from './lib/guard.mjs'
 import { cfg, sp, loadState, saveState, verdicts as readVerdicts } from './lib/io.mjs'
 
@@ -111,6 +111,17 @@ async function run() {
   }
 
   const now = new Date().toISOString()
+  // Which checks are counted, and at what time each is judged (decide.mjs plan): a record from before check
+  // marks takes only the latest check; an older check is judged at its own end, the latest one at the clock.
+  const planned = plan(state, checks.map((c) => c.at), now)
+  // Every snapshot is read and checked BEFORE anything is published: a bad one stops the run with nothing done.
+  const batch = planned.map((p) => {
+    const { dir } = checks.find((c) => c.at === p.check)
+    const verdicts = readVerdicts(dir)
+    for (const [slug, v] of Object.entries(verdicts)) if (!VERDICTS.includes(v)) throw new Error(`unknown verdict "${v}" for ${slug} in ${dir}`)
+    const content = Object.fromEntries(Object.entries(verdicts).filter(([slug, v]) => contentFailure(slug, v, lastCode(slug, dir), cfg)).map(([slug]) => [slug, true]))
+    return { ...p, verdicts, content }
+  })
   // Save what was done even when an action fails halfway: otherwise the next run would not know an
   // incident is already open and would open a second one.
   // decide() gives each service at most one action per check, so a failed action is undone by keeping
@@ -118,11 +129,12 @@ async function run() {
   // situation and tries again.
   let current = state
   let failure = null
-  for (const { at, dir } of checks) {
-    const verdicts = readVerdicts(dir)
-    const content = Object.fromEntries(Object.entries(verdicts).filter(([slug, v]) => contentFailure(slug, v, lastCode(slug, dir), cfg)).map(([slug]) => [slug, true]))
-    const { state: next, actions } = decide(current, verdicts, now, { content, check: at })
-    console.log(`check ${at ? new Date(at * 1000).toISOString() : '(none)'}: ${Object.entries(verdicts).map(([k, v]) => `${k}=${v}`).join(', ')} | actions: ${actions.map((a) => `${a.type}:${a.slug}`).join(', ') || 'none'}`)
+  for (const { check, at, replay, verdicts, content } of batch) {
+    let next, actions
+    try {
+      ({ state: next, actions } = decide(current, verdicts, at, { content, check, replay }))
+    } catch (e) { failure = e; break } // what earlier checks did is still saved below
+    console.log(`check ${check ? new Date(check * 1000).toISOString() : '(none)'}${replay ? ' (catch-up)' : ''}: ${Object.entries(verdicts).map(([k, v]) => `${k}=${v}`).join(', ')} | actions: ${actions.map((a) => `${a.type}:${a.slug}`).join(', ') || 'none'}`)
     for (const a of actions) {
       try {
         const id = await apply(a, cfg.components[a.slug])

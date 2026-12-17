@@ -3,8 +3,8 @@
 //   P2: a check's verdict comes from history/<slug>.yml (written by the check), not from summary.json (can lag).
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { checkEnds, lastCheck, RECENT } from '../scripts/last-check.mjs'
-import { decide, pickVerdicts, OPEN_AFTER } from '../scripts/lib/decide.mjs'
+import { checkEnds, lastCheck, oldestMark, RECENT } from '../scripts/last-check.mjs'
+import { decide, pickVerdicts, plan, OPEN_AFTER, CONTENT_HOLD_MIN } from '../scripts/lib/decide.mjs'
 
 const job = (time, conclusion = 'success') => ({ conclusion, steps: [{ completed_at: `2026-12-17T${time}Z` }] })
 const at = (time) => Date.parse(`2026-12-17T${time}Z`) / 1000
@@ -59,4 +59,63 @@ test('P2: the service\'s own file wins over a summary.json that lags', () => {
 test('P2: summary.json only fills in for a service whose own file names no status', () => {
   const components = { website: 'c1', signin: 'c2', mail: 'c3' }
   assert.deepEqual(pickVerdicts([{ slug: 'signin', status: 'degraded' }], { website: 'up', signin: null }, components), { website: 'up', signin: 'degraded' })
+})
+
+// ---- the second Codex review of #32 (head c0319d7e) ----
+
+test('a record without a check mark takes only the latest check of a batch (no replay of what it may have counted)', () => {
+  const legacy = { website: { down: 2, up: 0, component: 'major_outage', incident: { id: 'i1', status: 'investigating' }, lastResolved: null } }
+  const p = plan(legacy, [at('07:00:00'), at('07:05:00'), at('07:10:00')], '2026-12-17T07:11:00Z')
+  assert.deepEqual(p, [{ check: at('07:10:00'), at: '2026-12-17T07:11:00Z', replay: false }])
+})
+
+test('an older check is judged at its own end, only the latest at the clock', () => {
+  const marked = { website: { down: 0, up: 1, check: at('06:55:00') } }
+  const p = plan(marked, [at('07:05:00'), at('07:00:00')], '2026-12-17T07:11:00Z')
+  assert.deepEqual(p, [
+    { check: at('07:00:00'), at: '2026-12-17T07:00:00.000Z', replay: true },
+    { check: at('07:05:00'), at: '2026-12-17T07:11:00Z', replay: false },
+  ])
+})
+
+test('a held content failure already counted is not re-judged later: the recovery only ends the hold', () => {
+  // held since 10:00, last counted down at 10:25, recovered at 10:29, the sync runs at 10:31
+  const t = (hm) => Date.parse('2026-12-17T' + hm + ':00Z') / 1000
+  let state = { website: { down: 1, up: 0, component: 'operational', incident: null, lastResolved: null, held: { since: '2026-12-17T10:00:00Z' }, check: t('10:25') } }
+  const actions = []
+  const steps = [{ check: t('10:25'), v: 'down' }, { check: t('10:29'), v: 'up' }]
+  for (const [i, p] of plan(state, steps.map((s) => s.check), '2026-12-17T10:31:00Z').entries()) {
+    const r = decide(state, { website: steps[i].v }, p.at, { check: p.check, replay: p.replay, content: steps[i].v === 'down' ? { website: true } : {} })
+    actions.push(...r.actions); state = r.state
+  }
+  assert.ok(CONTENT_HOLD_MIN <= 31)
+  assert.deepEqual(actions.filter((a) => a.type !== 'component'), [])
+  assert.equal(state.website.incident, null)
+})
+
+test('a catch-up check already counted changes nothing at all', () => {
+  const s = { website: { down: 1, up: 0, component: 'operational', incident: null, lastResolved: null, check: at('07:21:00') } }
+  const r = decide(s, { website: 'down' }, '2026-12-17T07:21:00.000Z', { check: at('07:21:00'), replay: true })
+  assert.deepEqual(r.state, s)
+  assert.deepEqual(r.actions, [])
+})
+
+test('missed syncs: pages are read back until the stored mark is covered', async () => {
+  const hms = (iso) => new Date(iso).toISOString().slice(11, 19)
+  // 20 successful checks newer than the mark, 5 minutes apart, newest created first; 10 older ones behind them
+  const ids = Array.from({ length: 20 }, (_, i) => 100 - i)
+  const attempts = Object.fromEntries(ids.map((id, i) => [id, [job(hms(Date.parse('2026-12-17T09:00:00Z') - i * 300000))]]))
+  const mark = at('07:20:00')
+  const older = Array.from({ length: 10 }, (_, i) => 50 - i)
+  for (const [i, id] of older.entries()) attempts[id] = [job(hms(Date.parse('2026-12-17T07:20:00Z') - i * 300000))]
+  const ends = await checkEnds(api([...ids, ...older], attempts), undefined, mark)
+  assert.equal(ends.length, 21) // all 20 newer ones plus the mark itself, nothing older
+  assert.equal(ends[0], mark)
+  assert.ok(ends.length > 2 * RECENT)
+})
+
+test('the oldest mark ignores unmapped services and is 0 while any record has none', () => {
+  assert.equal(oldestMark({ website: { check: 5 }, signin: { check: 3 }, old: { check: 1 } }, { website: 'a', signin: 'b' }), 3)
+  assert.equal(oldestMark({ website: { check: 5 }, signin: {} }, { website: 'a', signin: 'b' }), 0)
+  assert.equal(oldestMark({}, { website: 'a' }), 0)
 })

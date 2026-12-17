@@ -30,8 +30,10 @@ export function checkEnd(jobs) {
  * Every successful first-attempt check the runs read hold, as end times (epoch seconds), oldest first.
  * @param {(path: string) => Promise<object>} get  GitHub API, relative to the repository
  * @param {string} [trigger]  id of the Uptime CI run that started this sync; the list may not show it yet
+ * @param {number} [since]    the oldest check mark in the stored state: pages are read back until it is covered,
+ *                            so missed syncs are caught up check by check (bounded by PAGES); older checks are dropped
  */
-export async function checkEnds(get, trigger) {
+export async function checkEnds(get, trigger, since = 0) {
   const endsOf = async (ids) => (await Promise.all(ids.map(async (id) => checkEnd((await get(`/actions/runs/${id}/attempts/1/jobs`)).jobs)))).filter(Boolean)
   // No status filter: GitHub filters by the latest attempt. After a long run of failed checks the recent page holds
   // no success, so older pages are read until one does: the hourly sync can still post "still working on it" and
@@ -39,16 +41,36 @@ export async function checkEnds(get, trigger) {
   // ended later can sit just past the boundary.
   const ends = new Set()
   for (let page = 1; page <= PAGES; page++) {
+    const covered = ends.size > 0 && (!since || Math.min(...ends) <= since)
     const { workflow_runs: runs } = await get(`/actions/workflows/uptime.yml/runs?branch=master&per_page=${RECENT}&page=${page}`)
-    const found = ends.size
     // a run that was never re-run and did not succeed needs no look at its jobs (API allowance in a long outage)
     for (const end of await endsOf(runs.filter((r) => r.run_attempt > 1 || r.conclusion === 'success').map((r) => String(r.id)))) ends.add(end)
-    if (found || !runs.length) break
+    if (covered || !runs.length) break
   }
   // the triggering run is added to what the list holds; an old one never stands in for a newer check
   if (trigger) for (const end of await endsOf([String(trigger)])) ends.add(end)
   if (!ends.size) throw new Error('no successful Uptime CI check found')
-  return [...ends].sort((a, b) => a - b)
+  const sorted = [...ends].sort((a, b) => a - b)
+  // checks before the mark are counted already; the latest one always stays (the hourly safety net judges it)
+  return since ? sorted.filter((e, i) => e >= since || i === sorted.length - 1) : sorted
+}
+
+/**
+ * Pure: the oldest check mark among the mapped services' stored records, or 0 when there is none or a record
+ * has no mark yet (such a record takes only the latest check anyway: decide.mjs plan).
+ */
+export function oldestMark(state, components) {
+  const marks = Object.entries(state || {}).filter(([slug]) => !components || components[slug]).map(([, s]) => s?.check)
+  if (!marks.length || marks.some((m) => !m)) return 0
+  return Math.min(...marks)
+}
+
+/** The stored incident state (incident-state branch), or {} when there is none yet. */
+async function storedState(get) {
+  try {
+    const r = await get('/contents/incidents-state.json?ref=incident-state')
+    return JSON.parse(Buffer.from(r.content, 'base64').toString('utf8'))
+  } catch { return {} }
 }
 
 /** The check that ended last (epoch seconds). */
@@ -65,7 +87,8 @@ async function get(path) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const ats = await checkEnds(get, process.env.TRIGGER)
+  const { components } = JSON.parse(fs.readFileSync('statuspage.json', 'utf8'))
+  const ats = await checkEnds(get, process.env.TRIGGER, oldestMark(await storedState(get), components))
   const at = ats.at(-1)
   const out = `end=${new Date(at * 1000).toISOString()}\nat=${at}\nats=${ats.join(' ')}\n`
   console.log(out.trim())
