@@ -1,6 +1,6 @@
 {
   "website": {
-    "down": 2,
+    "down": 3,
     "up": 0,
     "component": "major_outage",
     "incident": {
@@ -10,10 +10,10 @@
       "lastPostAt": "2026-12-19T01:23:52.046Z"
     },
     "lastResolved": null,
-    "check": 1797643395
+    "check": 1797644545
   },
   "client-portal": {
-    "down": 2,
+    "down": 3,
     "up": 0,
     "component": "major_outage",
     "incident": {
@@ -23,10 +23,10 @@
       "lastPostAt": "2026-12-19T01:23:54.519Z"
     },
     "lastResolved": null,
-    "check": 1797643395
+    "check": 1797644545
   },
   "contact-form": {
-    "down": 2,
+    "down": 3,
     "up": 0,
     "component": "major_outage",
     "incident": {
@@ -36,18 +36,18 @@
       "lastPostAt": "2026-12-19T01:23:58.424Z"
     },
     "lastResolved": null,
-    "check": 1797643395
+    "check": 1797644545
   },
   "client-portal-signin": {
     "down": 0,
-    "up": 10546,
+    "up": 10547,
     "component": "operational",
     "incident": null,
     "lastResolved": null,
-    "check": 1797643395
+    "check": 1797644545
   },
   "email": {
-    "down": 2,
+    "down": 3,
     "up": 0,
     "component": "major_outage",
     "incident": {
@@ -57,6 +57,6 @@
       "lastPostAt": "2026-12-19T01:24:00.274Z"
     },
     "lastResolved": null,
-    "check": 1797643395
+    "check": 1797644545
   }
 }
