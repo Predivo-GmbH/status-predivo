@@ -1,54 +1,54 @@
 {
   "website": {
     "down": 0,
-    "up": 1,
+    "up": 2,
     "component": "operational",
     "incident": null,
     "lastResolved": {
       "id": "zk452b1d2pj1",
       "at": "2026-12-19T01:53:13.042Z"
     },
-    "check": 1797656942
+    "check": 1797657118
   },
   "client-portal": {
     "down": 0,
-    "up": 1,
+    "up": 2,
     "component": "operational",
     "incident": null,
     "lastResolved": {
       "id": "bv2vgsyrxjb2",
       "at": "2026-12-19T01:53:13.042Z"
     },
-    "check": 1797656942
+    "check": 1797657118
   },
   "contact-form": {
     "down": 0,
-    "up": 1,
+    "up": 2,
     "component": "operational",
     "incident": null,
     "lastResolved": {
       "id": "kzd1m2dgk3cj",
       "at": "2026-12-19T01:53:13.042Z"
     },
-    "check": 1797656942
+    "check": 1797657118
   },
   "client-portal-signin": {
     "down": 0,
-    "up": 10571,
+    "up": 10572,
     "component": "operational",
     "incident": null,
     "lastResolved": null,
-    "check": 1797656942
+    "check": 1797657118
   },
   "email": {
     "down": 0,
-    "up": 1,
+    "up": 2,
     "component": "operational",
     "incident": null,
     "lastResolved": {
       "id": "wz3t01mfdh07",
       "at": "2026-12-19T01:53:13.042Z"
     },
-    "check": 1797656942
+    "check": 1797657118
   }
 }
