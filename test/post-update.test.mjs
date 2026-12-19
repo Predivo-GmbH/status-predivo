@@ -35,6 +35,8 @@ test('a named older incident gets the review only when it is on this service, re
   assert.match(checkNamedIncident(inc({ status: 'postmortem' }), 'c1', NOW).error, /postmortem/)
   assert.match(checkNamedIncident(inc({ resolved_at: '2025-12-01T00:00:00Z' }), 'c1', NOW).error, /more than 48/)
   assert.match(checkNamedIncident(null, 'c1', NOW).error, /does not exist/)
+  assert.match(checkNamedIncident(inc({ resolved_at: 'not a date' }), 'c1', NOW).error, /more than 48/)
+  assert.match(checkNamedIncident(inc({ resolved_at: '2026-01-03T00:00:00Z' }), 'c1', NOW).error, /more than 48/)
 })
 test('an unknown stage is refused', () => {
   assert.match(target('resolved', open, 'up', NOW).error, /unknown stage/)

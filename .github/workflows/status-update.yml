@@ -67,6 +67,6 @@ jobs:
           STAGE: ${{ inputs.stage || github.event.client_payload.stage }}
           TEXT_DE: ${{ inputs.de || github.event.client_payload.de }}
           TEXT_EN: ${{ inputs.en || github.event.client_payload.en }}
-          INCIDENT: ${{ inputs.incident }}
+          INCIDENT: ${{ inputs.incident || github.event.client_payload.incident }}
           DRILL: ${{ inputs.drill && '--drill' || '' }}
         run: node scripts/post-update.mjs $DRILL

@@ -48,7 +48,8 @@ export function checkNamedIncident(inc, componentId, now) {
   if (!inc?.id) return { error: 'the named incident does not exist' }
   if (!(inc.components || []).some((c) => c.id === componentId)) return { error: 'the named incident is not on this service' }
   if (inc.status !== 'resolved') return { error: `the named incident is "${inc.status}"; only a resolved incident without a review can get one` }
-  if (!inc.resolved_at || (new Date(now) - new Date(inc.resolved_at)) / 3600000 > REVIEW_WINDOW_H) return { error: `the named incident closed more than ${REVIEW_WINDOW_H} h ago` }
+  const age = (new Date(now) - new Date(inc.resolved_at)) / 3600000
+  if (!inc.resolved_at || !Number.isFinite(age) || age < 0 || age > REVIEW_WINDOW_H) return { error: `the named incident closed more than ${REVIEW_WINDOW_H} h ago` }
   return { id: inc.id }
 }
 
