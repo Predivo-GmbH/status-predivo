@@ -38,6 +38,20 @@ export function target(stage, slugState, verdict, now) {
   return { id: last.id }
 }
 
+/**
+ * Pure: may THIS older, already closed incident get the review? (2026-12-19) The review normally goes to the
+ * service's LAST closed incident; when a newer one has closed since (the check-side outages come in waves,
+ * several per night), the older one could never be reviewed. A named incident is accepted only when it is on
+ * this service's component, still plain "resolved" (no review yet) and closed within the window.
+ */
+export function checkNamedIncident(inc, componentId, now) {
+  if (!inc?.id) return { error: 'the named incident does not exist' }
+  if (!(inc.components || []).some((c) => c.id === componentId)) return { error: 'the named incident is not on this service' }
+  if (inc.status !== 'resolved') return { error: `the named incident is "${inc.status}"; only a resolved incident without a review can get one` }
+  if (!inc.resolved_at || (new Date(now) - new Date(inc.resolved_at)) / 3600000 > REVIEW_WINDOW_H) return { error: `the named incident closed more than ${REVIEW_WINDOW_H} h ago` }
+  return { id: inc.id }
+}
+
 /** Pure: the text for this stage, checked. */
 export function textFor(stage, slug, de, en, verdict) {
   let t = stage === 'healing' && !de && !en ? TEMPLATES.healing(slug) : { de: de || '', en: en || '' }
@@ -78,7 +92,13 @@ async function main() {
   if (!cfg.components[slug]) throw new Error(`unknown service "${slug}" (known: ${Object.keys(cfg.components).join(', ')})`)
   const verdict = verdicts()[slug]
   const { state } = await loadState()
-  const tgt = target(stage, state[slug], verdict, new Date().toISOString())
+  let tgt = target(stage, state[slug], verdict, new Date().toISOString())
+  const named = (process.env.INCIDENT || '').trim()
+  if (named) {
+    if (stage !== 'review') { console.error('::error::not posted: an incident id is only for the review stage'); process.exit(1) }
+    const inc = await sp('GET', `/incidents/${encodeURIComponent(named)}`).catch((e) => ({ error: e.message }))
+    tgt = inc.error ? { error: inc.error } : checkNamedIncident(inc, cfg.components[slug], new Date().toISOString())
+  }
   if (tgt.error) { console.error(`::error::not posted: ${tgt.error}`); process.exit(1) }
   const txt = textFor(stage, slug, process.env.TEXT_DE, process.env.TEXT_EN, verdict)
   if (txt.error) { console.error(`::error::not posted: ${txt.error}`); process.exit(1) }

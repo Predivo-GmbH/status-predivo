@@ -2,7 +2,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert'
 import fs from 'node:fs'
-import { target, textFor, requestsFor } from '../scripts/post-update.mjs'
+import { target, textFor, requestsFor, checkNamedIncident } from '../scripts/post-update.mjs'
 
 // The look back posted on incident vpx3fyksh63z (11.12.2026), kept here so the guard is proven on it.
 export const DE_1112 = 'Fehlalarm: Das Kundenportal war die ganze Zeit erreichbar, und auch die Anmeldung funktionierte. Eine Änderung an der Startseite des Portals hat unsere automatische Prüfung getäuscht, sodass sie eine Störung meldete, die es nicht gab. Wir haben das korrigiert, und ein zusätzlicher Test verhindert, dass dieselbe Art von Änderung die Prüfung erneut täuscht. Wir entschuldigen uns für die irreführenden Meldungen.'
@@ -27,6 +27,14 @@ test('the review goes to the incident that closed in the last 48 hours, never to
   assert.deepEqual(target('review', closed(5), 'up', NOW), { id: 'inc0' })
   assert.match(target('review', closed(49), 'up', NOW).error, /more than 48/)
   assert.match(target('review', { incident: null }, 'up', NOW).error, /no closed incident/)
+})
+test('a named older incident gets the review only when it is on this service, resolved, and recent', () => {
+  const inc = (o = {}) => ({ id: 'old1', status: 'resolved', components: [{ id: 'c1' }], resolved_at: new Date(Date.parse(NOW) - 8 * 3600000).toISOString(), ...o })
+  assert.deepEqual(checkNamedIncident(inc(), 'c1', NOW), { id: 'old1' })
+  assert.match(checkNamedIncident(inc(), 'c2', NOW).error, /not on this service/)
+  assert.match(checkNamedIncident(inc({ status: 'postmortem' }), 'c1', NOW).error, /postmortem/)
+  assert.match(checkNamedIncident(inc({ resolved_at: '2025-12-01T00:00:00Z' }), 'c1', NOW).error, /more than 48/)
+  assert.match(checkNamedIncident(null, 'c1', NOW).error, /does not exist/)
 })
 test('an unknown stage is refused', () => {
   assert.match(target('resolved', open, 'up', NOW).error, /unknown stage/)

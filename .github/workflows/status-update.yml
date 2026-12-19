@@ -31,6 +31,10 @@ on:
         description: "English text (customer words, <= 600 characters)"
         type: string
         default: ""
+      incident:
+        description: "Review only: id of an older closed incident of this service (default: its last closed one)"
+        type: string
+        default: ""
       drill:
         description: "Drill: labelled test incident, a repair note, an AI text, a planted bad text that must be refused; emails off; deleted"
         type: boolean
@@ -63,5 +67,6 @@ jobs:
           STAGE: ${{ inputs.stage || github.event.client_payload.stage }}
           TEXT_DE: ${{ inputs.de || github.event.client_payload.de }}
           TEXT_EN: ${{ inputs.en || github.event.client_payload.en }}
+          INCIDENT: ${{ inputs.incident }}
           DRILL: ${{ inputs.drill && '--drill' || '' }}
         run: node scripts/post-update.mjs $DRILL
