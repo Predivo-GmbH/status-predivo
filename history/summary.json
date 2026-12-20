@@ -4,19 +4,19 @@
     "url": "https://predivo.ch/de",
     "icon": "https://predivo.ch/favicon-32x32.png",
     "slug": "website",
-    "status": "up",
-    "uptime": "97.40%",
-    "uptimeDay": "72.29%",
-    "uptimeWeek": "86.73%",
-    "uptimeMonth": "93.52%",
-    "uptimeYear": "97.40%",
+    "status": "down",
+    "uptime": "97.41%",
+    "uptimeDay": "75.33%",
+    "uptimeWeek": "86.66%",
+    "uptimeMonth": "93.50%",
+    "uptimeYear": "97.41%",
     "time": 1181,
     "timeDay": 1159,
     "timeWeek": 1243,
     "timeMonth": 1266,
     "timeYear": 1181,
     "dailyMinutesDown": {
-      "2026-10-18": 28,
+      "2026-10-18": 14,
       "2026-10-25": 18,
       "2026-10-27": 14,
       "2026-11-01": 7,
@@ -40,7 +40,8 @@
       "2026-12-16": 56,
       "2026-12-17": 335,
       "2026-12-18": 420,
-      "2026-12-19": 394
+      "2026-12-19": 394,
+      "2026-12-20": 8
     }
   },
   {
@@ -48,10 +49,10 @@
     "url": "https://portal.predivo.ch",
     "icon": "https://predivo.ch/favicon-32x32.png",
     "slug": "client-portal",
-    "status": "up",
+    "status": "down",
     "uptime": "97.46%",
-    "uptimeDay": "79.00%",
-    "uptimeWeek": "90.52%",
+    "uptimeDay": "82.04%",
+    "uptimeWeek": "90.50%",
     "uptimeMonth": "93.60%",
     "uptimeYear": "97.46%",
     "time": 499,
@@ -60,7 +61,7 @@
     "timeMonth": 492,
     "timeYear": 499,
     "dailyMinutesDown": {
-      "2026-10-18": 18,
+      "2026-10-18": 9,
       "2026-10-25": 13,
       "2026-10-27": 9,
       "2026-11-03": 19,
@@ -83,7 +84,8 @@
       "2026-12-16": 40,
       "2026-12-17": 245,
       "2026-12-18": 308,
-      "2026-12-19": 310
+      "2026-12-19": 310,
+      "2026-12-20": 3
     }
   },
   {
@@ -93,7 +95,7 @@
     "slug": "contact-form",
     "status": "up",
     "uptime": "98.22%",
-    "uptimeDay": "85.71%",
+    "uptimeDay": "88.61%",
     "uptimeWeek": "94.26%",
     "uptimeMonth": "95.50%",
     "uptimeYear": "98.22%",
@@ -157,7 +159,7 @@
     "slug": "email",
     "status": "up",
     "uptime": "98.58%",
-    "uptimeDay": "91.39%",
+    "uptimeDay": "94.00%",
     "uptimeWeek": "97.43%",
     "uptimeMonth": "96.33%",
     "uptimeYear": "98.58%",
