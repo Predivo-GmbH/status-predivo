@@ -324,3 +324,23 @@ test('codex #422 round 2: an older check re-read after a newer one keeps its cou
   assert.ok(r4.actions.some((a) => a.type === 'open' && a.slug === signin), JSON.stringify(r4.actions))
   assert.ok(!r4.actions.some((a) => a.type === 'hold'), JSON.stringify(r4.actions))
 })
+
+test('codex #422 round 3: repeated out-of-order re-reads of a counted check never turn it into a contradicted one', () => {
+  const t = (m) => new Date(Date.UTC(2026, 11, 20, 4, m)).toISOString()
+  const signin = 'client-portal-signin'
+  const r1 = decide({}, { website: 'down', [signin]: 'down' }, t(0), { check: 1, content: { [signin]: true } })
+  const r2 = decide(r1.state, { website: 'down', [signin]: 'down' }, t(6), { check: 2, content: { [signin]: true } })
+  let st = { ...r2.state, [signin]: undoAction(r1.state[signin], r2.state[signin]) }
+  st = decide(st, { website: 'up' }, t(12), { check: 3 }).state
+  const reread = { website: 'down', [signin]: 'down' }
+  const opts = { check: 2, content: { [signin]: true }, unconfirmed: { website: true } }
+  for (let i = 0; i < 3; i++) {
+    const before = st
+    const r = decide(st, reread, t(13 + i), opts)
+    assert.ok(r.actions.some((a) => a.type === 'open' && a.slug === signin), 'round ' + i + ': ' + JSON.stringify(r.actions))
+    assert.ok(!r.actions.some((a) => a.type === 'hold'), 'round ' + i + ': ' + JSON.stringify(r.actions))
+    assert.ok(!(r.state.website.unconfirmed || []).includes(2), 'round ' + i + ': a counted check was recorded as contradicted')
+    // the open failed again: the sign-in record goes back, its counts stay
+    st = { ...r.state, [signin]: undoAction(before[signin], r.state[signin]) }
+  }
+})

@@ -77,7 +77,10 @@ export function decide(state, verdicts, now, opts = {}) {
     // Results older than the ones already counted change nothing.
     // (an older check read out of order still keeps a contradiction it shows for the first time, for later re-reads)
     if (opts.check && s.check > opts.check) {
-      if (failing && opts.unconfirmed?.[slug]) s.unconfirmed = keepUnconfirmed(s.unconfirmed, opts.check)
+      // (never for a check whose failure was already counted: its first read decided - codex review of #422, round 3)
+      if (failing && opts.unconfirmed?.[slug] && !(Array.isArray(s.counted) && s.counted.includes(opts.check))) {
+        s.unconfirmed = keepUnconfirmed(s.unconfirmed, opts.check)
+      }
       continue
     }
     // (a verdict that contradicts such a record's streak was certainly not counted yet)
@@ -164,7 +167,9 @@ export function decide(state, verdicts, now, opts = {}) {
 export function isUnconfirmed(s, verdict, slug, opts = {}) {
   if (verdict === 'up') return false
   // a check read before keeps its first decision, also when newer checks have been counted since
-  const stored = !!opts.check && Array.isArray(s?.unconfirmed) && s.unconfirmed.includes(opts.check)
+  // (a check whose failure was counted stays counted, whatever was recorded later)
+  const stored = !!opts.check && Array.isArray(s?.unconfirmed) && s.unconfirmed.includes(opts.check) &&
+    !(Array.isArray(s?.counted) && s.counted.includes(opts.check))
   if (opts.check && s?.check > opts.check) return stored
   const counts = !opts.check || (s?.check ? opts.check > s.check : !s || s.up > 0)
   return counts ? !!opts.unconfirmed?.[slug] : stored
