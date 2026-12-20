@@ -44,11 +44,16 @@ export async function secondProbe(probe, { fetchImpl = fetch, connectImpl = tls.
     const target = tlsTarget(probe.url)
     if (target) return await tlsProbe(target, probe.text, connectImpl, timeoutMs)
     if (!/^https?:\/\//i.test(String(probe.url || ''))) return false
+    // an answer slower than Upptime's own limit (statuspage.json max_ms = .upptimerc.yml maxResponseTime) is no
+    // normal answer: both runners then saw a problem (codex review of #422)
+    const maxMs = Number(probe.max_ms) > 0 ? Number(probe.max_ms) : Infinity
+    const started = Date.now()
     const r = await fetchImpl(probe.url, {
-      signal: AbortSignal.timeout(timeoutMs), redirect: 'follow',
+      signal: AbortSignal.timeout(Math.min(timeoutMs, maxMs)), redirect: 'follow',
       headers: { 'User-Agent': 'Predivo-GmbH status second probe', 'Cache-Control': 'no-cache' },
     })
     const body = await r.text()
+    if (Date.now() - started > maxMs) return false
     const codes = Array.isArray(probe.codes) && probe.codes.length ? probe.codes.map(Number) : [200]
     return codes.includes(r.status) && (!probe.text || body.includes(probe.text))
   } catch {

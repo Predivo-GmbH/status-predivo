@@ -56,10 +56,14 @@ export function decide(state, verdicts, now, opts = {}) {
   // when that decision OR this run's probe contradicts it: either way the site answered, and leaving it out only
   // keeps another service's hold, it never opens anything (also for an older check read out of order).
   const unconfirmedNow = Object.fromEntries(Object.entries(verdicts).map(([k, v]) => [k, isUnconfirmed(state?.[k], v, k, opts)]))
-  // ...except a failure the first read of this same check already COUNTED: a later probe answer must not take it out
-  // of "alone", or the retry of another service's failed public action turns into a fresh hold (codex review of #422)
-  const countedFailure = (k) => !!opts.check && state?.[k]?.check === opts.check && state[k].down > 0 &&
-    !(Array.isArray(state[k].unconfirmed) && state[k].unconfirmed.includes(opts.check))
+  // ...except a failure the first read of that check already COUNTED (s.counted, the last counted failing checks;
+  // also when newer checks were counted since): a later probe answer must not take it out of "alone", or the retry of
+  // another service's failed public action turns into a fresh hold (codex review of #422, rounds 1 and 2). A record
+  // from before s.counted existed knows only its latest check.
+  const countedFailure = (k) => !!opts.check && (
+    (Array.isArray(state?.[k]?.counted) && state[k].counted.includes(opts.check)) ||
+    (!Array.isArray(state?.[k]?.counted) && state?.[k]?.check === opts.check && state[k].down > 0 &&
+      !(Array.isArray(state[k].unconfirmed) && state[k].unconfirmed.includes(opts.check))))
   const failingSlugs = Object.entries(verdicts).filter(([k, v]) => v !== 'up' && !unconfirmedNow[k] && (!opts.unconfirmed?.[k] || countedFailure(k))).map(([k]) => k)
   for (const [slug, verdict] of Object.entries(verdicts)) {
     const known = !!next[slug]
@@ -98,6 +102,7 @@ export function decide(state, verdicts, now, opts = {}) {
     }
     if (failing) s.up = 0; else s.down = 0
     if (counts) { if (failing) s.down += 1; else s.up += 1 }
+    if (counts && failing && opts.check) s.counted = keepUnconfirmed(s.counted, opts.check)
 
     // what the service should show: red only after OPEN_AFTER failures, green on the first good check
     let wantComponent = s.component
@@ -175,5 +180,9 @@ const keepUnconfirmed = (list, check) => [...new Set([...(Array.isArray(list) ? 
  */
 export function undoAction(before, after) {
   if (!before) return undefined
-  return { ...structuredClone(before), down: after.down, up: after.up, ...(after.check && { check: after.check }) }
+  // how each check was counted (counted / contradicted) belongs to the checks, so it is kept like the counts
+  return {
+    ...structuredClone(before), down: after.down, up: after.up, ...(after.check && { check: after.check }),
+    ...(after.counted && { counted: structuredClone(after.counted) }), ...(after.unconfirmed && { unconfirmed: structuredClone(after.unconfirmed) }),
+  }
 }

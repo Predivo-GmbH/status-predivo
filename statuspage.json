@@ -15,9 +15,9 @@
     "client-portal-signin": [200]
   },
   "second_probe": {
-    "website": { "url": "https://predivo.ch/de", "codes": [200], "text": "Predivo" },
-    "client-portal": { "url": "https://portal.predivo.ch", "codes": [200], "text": "Project Portal" },
-    "contact-form": { "url": "https://predivo.ch/api/contact.php", "codes": [405], "text": "Method not allowed" },
+    "website": { "url": "https://predivo.ch/de", "codes": [200], "text": "Predivo", "max_ms": 10000 },
+    "client-portal": { "url": "https://portal.predivo.ch", "codes": [200], "text": "Project Portal", "max_ms": 10000 },
+    "contact-form": { "url": "https://predivo.ch/api/contact.php", "codes": [405], "text": "Method not allowed", "max_ms": 10000 },
     "email": { "url": "tls://mail.predivo.ch:465", "text": "220" }
   },
   "false_alarms": {

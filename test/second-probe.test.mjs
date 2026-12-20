@@ -4,7 +4,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert'
 import fs from 'node:fs'
-import { decide, OPEN_AFTER } from '../scripts/lib/decide.mjs'
+import { decide, OPEN_AFTER, undoAction } from '../scripts/lib/decide.mjs'
 import { wantsSecondProbe, secondProbe, tlsTarget } from '../scripts/lib/second-probe.mjs'
 
 const T0 = Date.parse('2026-12-18T13:37:00Z')
@@ -288,4 +288,39 @@ test('codex #422: re-reading a check whose website failure was counted keeps it 
   const { actions } = decide(state, verdicts, '2026-12-20T04:00:00.000Z', opts)
   assert.ok(actions.some((a) => a.type === 'open' && a.slug === 'client-portal-signin'), JSON.stringify(actions))
   assert.ok(!actions.some((a) => a.type === 'hold'), JSON.stringify(actions))
+})
+
+test('codex #422 round 2: an answer slower than the configured limit is no normal answer', async () => {
+  const probe = { url: 'https://predivo.ch/de', codes: [200], text: 'Predivo', max_ms: 40 }
+  const slow = async () => { await new Promise((r) => setTimeout(r, 80)); return { status: 200, text: async () => 'Predivo' } }
+  const fast = async () => ({ status: 200, text: async () => 'Predivo' })
+  assert.equal(await secondProbe(probe, { fetchImpl: slow }), false)
+  assert.equal(await secondProbe(probe, { fetchImpl: fast }), true)
+  // the limit is also handed to the request itself
+  let signal = null
+  await secondProbe(probe, { fetchImpl: async (u, o) => { signal = o.signal; return { status: 200, text: async () => 'Predivo' } } })
+  assert.ok(signal)
+  // statuspage.json carries Upptime's maxResponseTime for every https probe
+  const cfg = JSON.parse(fs.readFileSync(new URL('../statuspage.json', import.meta.url), 'utf8'))
+  const rc = fs.readFileSync(new URL('../.upptimerc.yml', import.meta.url), 'utf8')
+  for (const [slug, p] of Object.entries(cfg.second_probe)) {
+    if (!/^https:/.test(p.url)) continue
+    const site = rc.split(/\n\s*-\s+name:/).find((b) => new RegExp('\\n\\s*slug:\\s*' + slug + '\\s*\\n').test(b))
+    assert.equal(p.max_ms, Number((site.match(/\n\s*maxResponseTime:\s*(\d+)/) || [])[1]), slug + ': same time limit')
+  }
+})
+
+test('codex #422 round 2: an older check re-read after a newer one keeps its counted failure for another service\'s retry', () => {
+  const t = (m) => new Date(Date.UTC(2026, 11, 20, 4, m)).toISOString()
+  const signin = 'client-portal-signin'
+  const r1 = decide({}, { website: 'down', [signin]: 'down' }, t(0), { check: 1, content: { [signin]: true } })
+  const r2 = decide(r1.state, { website: 'down', [signin]: 'down' }, t(6), { check: 2, content: { [signin]: true } })
+  assert.ok(r2.actions.some((a) => a.type === 'open' && a.slug === signin), JSON.stringify(r2.actions))
+  // the sign-in open failed on Statuspage: its record goes back, its counts stay
+  const s2 = { ...r2.state, [signin]: undoAction(r1.state[signin], r2.state[signin]) }
+  const r3 = decide(s2, { website: 'up' }, t(12), { check: 3 })
+  // check 2 read again (out of order); the website probe now answers
+  const r4 = decide(r3.state, { website: 'down', [signin]: 'down' }, t(13), { check: 2, content: { [signin]: true }, unconfirmed: { website: true } })
+  assert.ok(r4.actions.some((a) => a.type === 'open' && a.slug === signin), JSON.stringify(r4.actions))
+  assert.ok(!r4.actions.some((a) => a.type === 'hold'), JSON.stringify(r4.actions))
 })
