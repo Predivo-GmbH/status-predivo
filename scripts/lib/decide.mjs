@@ -4,6 +4,8 @@
 //
 // Rules (Playbook docs/PLAN-self-healing-status-page-2026-10-01.md, section 3A; Roger 2026-10-01):
 //   - a service counts as failing only after 2 failed checks in a row (one blip does nothing);
+//     a check that got no answer at all counts only if a second probe from another runner gets none either
+//     (18.12.2026, second-probe.mjs);
 //   - then ONE incident opens (or the last one reopens if it closed less than 60 min ago), and
 //     subscribers are emailed;
 //   - while it fails and nobody has posted for 60 min, a fixed "still working on it" line goes up;
@@ -42,12 +44,19 @@ export function contentFailure(slug, verdict, code, cfg) {
  * @param {string} now        ISO time of this run
  * @param {object} [opts]     { content: { [slug]: true } } - this run's failure of slug is a content failure
  *                            { check: number } - when the Uptime CI run that produced the verdicts ended
+ *                            { unconfirmed: { [slug]: true } } - this run's failure of slug got no answer, but the
+ *                            second probe got the normal one (see second-probe.mjs): it does not count
  * @returns {{ state: object, actions: object[] }}
  */
 export function decide(state, verdicts, now, opts = {}) {
   const next = structuredClone(state || {})
   const actions = []
-  const failingSlugs = Object.entries(verdicts).filter(([, v]) => v !== 'up').map(([k]) => k)
+  // a failure the second probe contradicted is no failure, also for another service's content hold ("alone").
+  // The service's own counting takes the first read's decision (isUnconfirmed); for "alone" a failure is left out
+  // when that decision OR this run's probe contradicts it: either way the site answered, and leaving it out only
+  // keeps another service's hold, it never opens anything (also for an older check read out of order).
+  const unconfirmedNow = Object.fromEntries(Object.entries(verdicts).map(([k, v]) => [k, isUnconfirmed(state?.[k], v, k, opts)]))
+  const failingSlugs = Object.entries(verdicts).filter(([k, v]) => v !== 'up' && !unconfirmedNow[k] && !opts.unconfirmed?.[k]).map(([k]) => k)
   for (const [slug, verdict] of Object.entries(verdicts)) {
     const known = !!next[slug]
     if (!COMPONENT[verdict]) throw new Error(`unknown verdict "${verdict}" for ${slug}`)
@@ -58,11 +67,31 @@ export function decide(state, verdicts, now, opts = {}) {
     // subscribers were emailed about services that had already answered again. A record written before this
     // rule carries no check: what it reads first it may already have counted, so it only takes over the mark.
     // Results older than the ones already counted change nothing.
-    if (opts.check && s.check > opts.check) continue
+    // (an older check read out of order still keeps a contradiction it shows for the first time, for later re-reads)
+    if (opts.check && s.check > opts.check) {
+      if (failing && opts.unconfirmed?.[slug]) s.unconfirmed = keepUnconfirmed(s.unconfirmed, opts.check)
+      continue
+    }
     // (a verdict that contradicts such a record's streak was certainly not counted yet)
     const contradicts = failing ? s.up > 0 : s.down > 0
     const counts = !opts.check || (s.check ? opts.check > s.check : !known || contradicts)
     if (opts.check) s.check = opts.check
+    // A FAILURE THE SECOND PROBE CONTRADICTS IS NO FAILURE (20.12.2026, port of status-mitchind #60;
+    // scripts/lib/second-probe.mjs). The first runner got no answer, the sync job's runner got the service's normal
+    // answer: the fault was that runner's route. The check is marked as read, a failure streak ends (the service
+    // answered), and nothing public happens: no incident, no colour, no email, and an incident already open is left
+    // as it is (no step towards resolving). The second probe also saw the check word, so a content hold ends as on a
+    // good check. The FIRST read of a check decides: the hourly re-read may probe again and get another answer, and
+    // must not turn the same check into a counted failure (s.unconfirmed holds the last contradicted checks).
+    if (unconfirmedNow[slug]) {
+      if (counts) {
+        s.down = 0
+        if (opts.check) s.unconfirmed = keepUnconfirmed(s.unconfirmed, opts.check)
+        if (s.held) { s.lastHeld = { since: s.held.since, until: now }; delete s.held }
+      }
+      actions.push({ type: 'unconfirmed', slug })
+      continue
+    }
     if (failing) s.up = 0; else s.down = 0
     if (counts) { if (failing) s.down += 1; else s.up += 1 }
 
@@ -117,6 +146,24 @@ export function decide(state, verdicts, now, opts = {}) {
   }
   return { state: next, actions }
 }
+
+/**
+ * Pure: is this result of a service a failure the second probe contradicted? s = the service's stored state before
+ * this run. A check read for the first time takes this run's probe (opts.unconfirmed); a check read again keeps
+ * what its first read decided (s.unconfirmed), whatever the probe answers now. Mirrors the counting in decide().
+ */
+export function isUnconfirmed(s, verdict, slug, opts = {}) {
+  if (verdict === 'up') return false
+  // a check read before keeps its first decision, also when newer checks have been counted since
+  const stored = !!opts.check && Array.isArray(s?.unconfirmed) && s.unconfirmed.includes(opts.check)
+  if (opts.check && s?.check > opts.check) return stored
+  const counts = !opts.check || (s?.check ? opts.check > s.check : !s || s.up > 0)
+  return counts ? !!opts.unconfirmed?.[slug] : stored
+}
+
+/** How many contradicted checks a service keeps (the hourly re-read reaches back one check, rarely more). */
+export const UNCONFIRMED_KEPT = 10
+const keepUnconfirmed = (list, check) => [...new Set([...(Array.isArray(list) ? list : []), check])].sort((a, b) => a - b).slice(-UNCONFIRMED_KEPT)
 
 /**
  * Pure: what is kept for a service whose public action failed: the incident as it was, so the action is

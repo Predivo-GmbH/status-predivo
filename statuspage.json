@@ -14,6 +14,12 @@
     "contact-form": [405],
     "client-portal-signin": [200]
   },
+  "second_probe": {
+    "website": { "url": "https://predivo.ch/de", "codes": [200], "text": "Predivo" },
+    "client-portal": { "url": "https://portal.predivo.ch", "codes": [200], "text": "Project Portal" },
+    "contact-form": { "url": "https://predivo.ch/api/contact.php", "codes": [405], "text": "Method not allowed" },
+    "email": { "url": "tls://mail.predivo.ch:465", "text": "220" }
+  },
   "false_alarms": {
     "vpx3fyksh63z": "11.12.2026 client portal: a page title change hid the words the check looks for; the portal answered HTTP 200 on every attempt (Cockpit #1532, fixed by #1569)"
   }
