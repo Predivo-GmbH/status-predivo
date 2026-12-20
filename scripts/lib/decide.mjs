@@ -78,8 +78,10 @@ export function decide(state, verdicts, now, opts = {}) {
     // (an older check read out of order still keeps a contradiction it shows for the first time, for later re-reads)
     // A record from before s.counted existed: its latest check, if it was a counted failure, is seeded before the mark
     // moves on, so a later re-read of that check still finds it counted (codex review of #422, round 4).
-    if (opts.check && !Array.isArray(s.counted) && s.check && s.down > 0 && !(Array.isArray(s.unconfirmed) && s.unconfirmed.includes(s.check))) {
-      s.counted = [s.check]
+    // Every record read with a check carries the list from then on (an empty one for a record with no mark), so a
+    // re-read never falls back to the legacy guess in countedFailure (codex review of #422, round 5).
+    if (opts.check && !Array.isArray(s.counted)) {
+      s.counted = s.check && s.down > 0 && !(Array.isArray(s.unconfirmed) && s.unconfirmed.includes(s.check)) ? [s.check] : []
     }
     if (opts.check && s.check > opts.check) {
       // The first read of an older check decides, also for another service's "alone": a contradiction is kept in
@@ -97,6 +99,11 @@ export function decide(state, verdicts, now, opts = {}) {
     const contradicts = failing ? s.up > 0 : s.down > 0
     const counts = !opts.check || (s.check ? opts.check > s.check : !known || contradicts)
     if (opts.check) s.check = opts.check
+    // A failure this read does not count (a record with no mark) but this run's probe contradicts: it was left out of
+    // "alone" above, so the contradiction is kept for a re-read of the same check (codex review of #422, round 5).
+    if (!counts && failing && opts.check && opts.unconfirmed?.[slug] && !s.counted.includes(opts.check)) {
+      s.unconfirmed = keepUnconfirmed(s.unconfirmed, opts.check)
+    }
     // A FAILURE THE SECOND PROBE CONTRADICTS IS NO FAILURE (20.12.2026, port of status-mitchind #60;
     // scripts/lib/second-probe.mjs). The first runner got no answer, the sync job's runner got the service's normal
     // answer: the fault was that runner's route. The check is marked as read, a failure streak ends (the service

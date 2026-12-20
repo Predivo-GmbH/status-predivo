@@ -375,3 +375,19 @@ test('codex #422 round 4: an older check first read with a confirmed failure kee
   assert.ok(r2b.actions.some((a) => a.type === 'open' && a.slug === signin), JSON.stringify(r2b.actions))
   assert.ok(!r2b.actions.some((a) => a.type === 'hold'), JSON.stringify(r2b.actions))
 })
+
+test('codex #422 round 5: a record with no check mark gets one decision for its first read and an identical re-read', () => {
+  const t = (m) => new Date(Date.UTC(2026, 11, 20, 4, m)).toISOString()
+  const signin = 'client-portal-signin'
+  const legacy = {
+    website: { down: 1, up: 0, component: 'operational', incident: null, lastResolved: null },
+    [signin]: { down: 0, up: 3, component: 'operational', incident: null, lastResolved: null },
+  }
+  const verdicts = { website: 'down', [signin]: 'down' }
+  const opts = { check: 7, content: { [signin]: true }, unconfirmed: { website: true } }
+  const first = decide(legacy, verdicts, t(0), opts)
+  const again = decide(first.state, verdicts, t(1), opts)
+  const kinds = (r) => r.actions.filter((a) => a.slug === signin).map((a) => a.type).join(',')
+  assert.equal(kinds(again), kinds(first), JSON.stringify({ first: first.actions, again: again.actions }))
+  assert.ok(!again.actions.some((a) => a.type === 'open' || a.notify), JSON.stringify(again.actions))
+})
