@@ -20,7 +20,7 @@
       "id": "lvy00jlqhcn3",
       "status": "monitoring",
       "kind": "down",
-      "lastPostAt": "2026-12-20T03:37:43.580Z"
+      "lastPostAt": "2026-12-20T04:00:09.998Z"
     },
     "lastResolved": null,
     "check": 1797738180
@@ -33,7 +33,7 @@
       "id": "bsw84bygv9jd",
       "status": "monitoring",
       "kind": "down",
-      "lastPostAt": "2026-12-20T03:37:45.521Z"
+      "lastPostAt": "2026-12-20T03:59:54.678Z"
     },
     "lastResolved": null,
     "check": 1797738180
@@ -54,7 +54,7 @@
       "id": "rvzdfwgzkzx3",
       "status": "monitoring",
       "kind": "down",
-      "lastPostAt": "2026-12-20T03:37:47.867Z"
+      "lastPostAt": "2026-12-20T04:02:33.438Z"
     },
     "lastResolved": null,
     "check": 1797738180
