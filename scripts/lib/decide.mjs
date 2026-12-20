@@ -76,10 +76,20 @@ export function decide(state, verdicts, now, opts = {}) {
     // rule carries no check: what it reads first it may already have counted, so it only takes over the mark.
     // Results older than the ones already counted change nothing.
     // (an older check read out of order still keeps a contradiction it shows for the first time, for later re-reads)
+    // A record from before s.counted existed: its latest check, if it was a counted failure, is seeded before the mark
+    // moves on, so a later re-read of that check still finds it counted (codex review of #422, round 4).
+    if (opts.check && !Array.isArray(s.counted) && s.check && s.down > 0 && !(Array.isArray(s.unconfirmed) && s.unconfirmed.includes(s.check))) {
+      s.counted = [s.check]
+    }
     if (opts.check && s.check > opts.check) {
-      // (never for a check whose failure was already counted: its first read decided - codex review of #422, round 3)
-      if (failing && opts.unconfirmed?.[slug] && !(Array.isArray(s.counted) && s.counted.includes(opts.check))) {
-        s.unconfirmed = keepUnconfirmed(s.unconfirmed, opts.check)
+      // The first read of an older check decides, also for another service's "alone": a contradiction is kept in
+      // s.unconfirmed, a confirmed failure in s.counted (the newer streak is not touched); a check already in either
+      // list keeps its first decision (codex review of #422, rounds 3 and 4).
+      const decided = (Array.isArray(s.counted) && s.counted.includes(opts.check)) ||
+        (Array.isArray(s.unconfirmed) && s.unconfirmed.includes(opts.check))
+      if (failing && !decided) {
+        if (opts.unconfirmed?.[slug]) s.unconfirmed = keepUnconfirmed(s.unconfirmed, opts.check)
+        else s.counted = keepUnconfirmed(s.counted, opts.check)
       }
       continue
     }

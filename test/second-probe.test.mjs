@@ -344,3 +344,34 @@ test('codex #422 round 3: repeated out-of-order re-reads of a counted check neve
     st = { ...r.state, [signin]: undoAction(before[signin], r.state[signin]) }
   }
 })
+
+test('codex #422 round 4: a legacy counted failure (no s.counted yet) stays counted after a newer check moves the mark', () => {
+  const t = (m) => new Date(Date.UTC(2026, 11, 20, 4, m)).toISOString()
+  const signin = 'client-portal-signin'
+  // records written before this change: no s.counted; check 2 counted a website failure, the sign-in open failed
+  const legacy = {
+    website: { down: 2, up: 0, component: 'major_outage', incident: { id: 'w', status: 'investigating', kind: 'down', lastPostAt: t(6) }, lastResolved: null, check: 2 },
+    [signin]: { down: 2, up: 0, component: 'operational', incident: null, lastResolved: null, check: 2 },
+  }
+  const r3 = decide(legacy, { website: 'up' }, t(12), { check: 3 })
+  assert.deepEqual(r3.state.website.counted, [2])
+  const r4 = decide(r3.state, { website: 'down', [signin]: 'down' }, t(13), { check: 2, content: { [signin]: true }, unconfirmed: { website: true } })
+  assert.ok(r4.actions.some((a) => a.type === 'open' && a.slug === signin), JSON.stringify(r4.actions))
+  assert.ok(!(r4.state.website.unconfirmed || []).includes(2))
+})
+
+test('codex #422 round 4: an older check first read with a confirmed failure keeps it for another service\'s retry', () => {
+  const t = (m) => new Date(Date.UTC(2026, 11, 20, 4, m)).toISOString()
+  const signin = 'client-portal-signin'
+  const r1 = decide({}, { website: 'down', [signin]: 'down' }, t(0), { check: 1, content: { [signin]: true } })
+  const r3 = decide(r1.state, { website: 'up' }, t(12), { check: 3 })
+  // check 2 arrives late: both fail, no second probe answer; the sign-in open fails on Statuspage
+  const r2 = decide(r3.state, { website: 'down', [signin]: 'down' }, t(13), { check: 2, content: { [signin]: true } })
+  assert.ok(r2.actions.some((a) => a.type === 'open' && a.slug === signin), JSON.stringify(r2.actions))
+  assert.equal(r2.state.website.up, r3.state.website.up, 'the website\'s newer streak is not touched')
+  const st = { ...r2.state, [signin]: undoAction(r3.state[signin], r2.state[signin]) }
+  // check 2 read again, the website probe now answers: still an open, not a fresh hold
+  const r2b = decide(st, { website: 'down', [signin]: 'down' }, t(14), { check: 2, content: { [signin]: true }, unconfirmed: { website: true } })
+  assert.ok(r2b.actions.some((a) => a.type === 'open' && a.slug === signin), JSON.stringify(r2b.actions))
+  assert.ok(!r2b.actions.some((a) => a.type === 'hold'), JSON.stringify(r2b.actions))
+})
