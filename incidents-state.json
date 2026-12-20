@@ -1,62 +1,62 @@
 {
   "website": {
     "down": 0,
-    "up": 1,
+    "up": 2,
     "component": "operational",
     "incident": {
       "id": "p4ywwbzffb1h",
       "status": "monitoring",
       "kind": "down",
-      "lastPostAt": "2026-12-20T09:57:37.644Z"
+      "lastPostAt": "2026-12-20T09:57:37.937Z"
     },
     "lastResolved": null,
-    "check": 1797760632
+    "check": 1797761017
   },
   "client-portal": {
     "down": 0,
-    "up": 1,
+    "up": 2,
     "component": "operational",
     "incident": {
       "id": "k08zxg490p3c",
       "status": "monitoring",
       "kind": "down",
-      "lastPostAt": "2026-12-20T09:57:37.644Z"
+      "lastPostAt": "2026-12-20T09:57:39.720Z"
     },
     "lastResolved": null,
-    "check": 1797760632
+    "check": 1797761017
   },
   "contact-form": {
     "down": 0,
-    "up": 1,
+    "up": 2,
     "component": "operational",
     "incident": {
       "id": "g2cmndwtj50m",
       "status": "monitoring",
       "kind": "down",
-      "lastPostAt": "2026-12-20T09:57:37.644Z"
+      "lastPostAt": "2026-12-20T09:57:41.506Z"
     },
     "lastResolved": null,
-    "check": 1797760632
+    "check": 1797761017
   },
   "client-portal-signin": {
     "down": 0,
-    "up": 10765,
+    "up": 10766,
     "component": "operational",
     "incident": null,
     "lastResolved": null,
-    "check": 1797760632
+    "check": 1797761017
   },
   "email": {
     "down": 0,
-    "up": 1,
+    "up": 2,
     "component": "operational",
     "incident": {
       "id": "kvkhkg2p0h1y",
       "status": "monitoring",
       "kind": "down",
-      "lastPostAt": "2026-12-20T09:57:37.644Z"
+      "lastPostAt": "2026-12-20T09:57:43.133Z"
     },
     "lastResolved": null,
-    "check": 1797760632
+    "check": 1797761017
   }
 }
