@@ -1,54 +1,62 @@
 {
   "website": {
-    "down": 1,
+    "down": 2,
     "up": 0,
-    "component": "operational",
-    "incident": null,
-    "lastResolved": {
-      "id": "p4ywwbzffb1h",
-      "at": "2026-12-20T10:12:21.507Z"
+    "component": "major_outage",
+    "incident": {
+      "id": "65xhz60dkwsq",
+      "status": "investigating",
+      "kind": "down",
+      "lastPostAt": "2026-12-20T12:33:08.178Z"
     },
-    "check": 1797768822
+    "lastResolved": null,
+    "check": 1797769972
   },
   "client-portal": {
-    "down": 1,
+    "down": 2,
     "up": 0,
-    "component": "operational",
-    "incident": null,
-    "lastResolved": {
-      "id": "k08zxg490p3c",
-      "at": "2026-12-20T10:12:21.507Z"
+    "component": "major_outage",
+    "incident": {
+      "id": "5tvwks7l7xmz",
+      "status": "investigating",
+      "kind": "down",
+      "lastPostAt": "2026-12-20T12:33:08.178Z"
     },
-    "check": 1797768822
+    "lastResolved": null,
+    "check": 1797769972
   },
   "contact-form": {
-    "down": 1,
+    "down": 2,
     "up": 0,
-    "component": "operational",
-    "incident": null,
-    "lastResolved": {
-      "id": "g2cmndwtj50m",
-      "at": "2026-12-20T10:12:21.507Z"
+    "component": "major_outage",
+    "incident": {
+      "id": "n9byc5s0ncly",
+      "status": "investigating",
+      "kind": "down",
+      "lastPostAt": "2026-12-20T12:33:08.178Z"
     },
-    "check": 1797768822
+    "lastResolved": null,
+    "check": 1797769972
   },
   "client-portal-signin": {
     "down": 0,
-    "up": 10781,
+    "up": 10782,
     "component": "operational",
     "incident": null,
     "lastResolved": null,
-    "check": 1797768822
+    "check": 1797769972
   },
   "email": {
-    "down": 1,
+    "down": 2,
     "up": 0,
-    "component": "operational",
-    "incident": null,
-    "lastResolved": {
-      "id": "kvkhkg2p0h1y",
-      "at": "2026-12-20T10:12:21.507Z"
+    "component": "major_outage",
+    "incident": {
+      "id": "216mkvdk0syy",
+      "status": "investigating",
+      "kind": "down",
+      "lastPostAt": "2026-12-20T12:33:08.178Z"
     },
-    "check": 1797768822
+    "lastResolved": null,
+    "check": 1797769972
   }
 }
