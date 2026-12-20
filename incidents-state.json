@@ -1,62 +1,62 @@
 {
   "website": {
-    "down": 1,
+    "down": 2,
     "up": 0,
-    "component": "operational",
+    "component": "major_outage",
     "incident": {
       "id": "jcq8jbrsyr6b",
-      "status": "monitoring",
+      "status": "investigating",
       "kind": "down",
-      "lastPostAt": "2026-12-20T04:15:55.193Z"
+      "lastPostAt": "2026-12-20T04:53:48.643Z"
     },
     "lastResolved": null,
-    "check": 1797741244
+    "check": 1797742397
   },
   "client-portal": {
-    "down": 1,
+    "down": 2,
     "up": 0,
-    "component": "operational",
+    "component": "major_outage",
     "incident": {
       "id": "lvy00jlqhcn3",
-      "status": "monitoring",
+      "status": "investigating",
       "kind": "down",
-      "lastPostAt": "2026-12-20T04:00:09.998Z"
+      "lastPostAt": "2026-12-20T04:53:48.643Z"
     },
     "lastResolved": null,
-    "check": 1797741244
+    "check": 1797742397
   },
   "contact-form": {
-    "down": 1,
+    "down": 2,
     "up": 0,
-    "component": "operational",
+    "component": "major_outage",
     "incident": {
       "id": "bsw84bygv9jd",
-      "status": "monitoring",
+      "status": "investigating",
       "kind": "down",
-      "lastPostAt": "2026-12-20T03:59:54.678Z"
+      "lastPostAt": "2026-12-20T04:53:48.643Z"
     },
     "lastResolved": null,
-    "check": 1797741244
+    "check": 1797742397
   },
   "client-portal-signin": {
     "down": 0,
-    "up": 10732,
+    "up": 10733,
     "component": "operational",
     "incident": null,
     "lastResolved": null,
-    "check": 1797741244
+    "check": 1797742397
   },
   "email": {
-    "down": 1,
+    "down": 2,
     "up": 0,
-    "component": "operational",
+    "component": "major_outage",
     "incident": {
       "id": "rvzdfwgzkzx3",
-      "status": "monitoring",
+      "status": "investigating",
       "kind": "down",
-      "lastPostAt": "2026-12-20T04:02:33.438Z"
+      "lastPostAt": "2026-12-20T04:53:48.643Z"
     },
     "lastResolved": null,
-    "check": 1797741244
+    "check": 1797742397
   }
 }
