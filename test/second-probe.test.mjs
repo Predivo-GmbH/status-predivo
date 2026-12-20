@@ -263,3 +263,29 @@ test('secondProbe over TLS: no answer, an error, a closed line, a wrong greeting
   assert.equal(await secondProbe({ url: 'ftp://predivo.ch' }, { fetchImpl: async () => { fetched = true } }), false)
   assert.equal(fetched, false)
 })
+
+test('codex #422: the greeting must be the first reply code, not three digits anywhere in a refusal', async () => {
+  const probe = { url: 'tls://mail.predivo.ch:465', text: '220' }
+  const ask = (data) => secondProbe(probe, { connectImpl: fakeConnect({ data, close: true }), timeoutMs: 200 })
+  assert.equal(await ask(['421 4.7.0 Too many connections from 192.0.2.220\r\n']), false)
+  assert.equal(await ask(['2200 odd\r\n']), false)
+  assert.equal(await ask(['220']), false) // the line closed before the code was complete
+  assert.equal(await ask(['220-first line\r\n']), true)
+  assert.equal(await ask(['22', '0 ', 'mail ESMTP']), true)
+  assert.equal(await ask(['220\r\n']), true)
+})
+
+test('codex #422: re-reading a check whose website failure was counted keeps it failing for another service\'s retry', () => {
+  const C = 1000
+  // first read of check C counted a website failure and a sign-in content failure past its hold; the sign-in
+  // open failed on Statuspage, so undoAction kept its counts for a retry on the re-read of the same check
+  const state = {
+    website: { down: 1, up: 0, component: 'operational', incident: null, lastResolved: null, check: C },
+    'client-portal-signin': { down: 2, up: 0, component: 'operational', incident: null, lastResolved: null, check: C },
+  }
+  const verdicts = { website: 'down', 'client-portal-signin': 'down' }
+  const opts = { check: C, content: { 'client-portal-signin': true }, unconfirmed: { website: true } }
+  const { actions } = decide(state, verdicts, '2026-12-20T04:00:00.000Z', opts)
+  assert.ok(actions.some((a) => a.type === 'open' && a.slug === 'client-portal-signin'), JSON.stringify(actions))
+  assert.ok(!actions.some((a) => a.type === 'hold'), JSON.stringify(actions))
+})

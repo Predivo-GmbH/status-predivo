@@ -78,9 +78,14 @@ function tlsProbe({ host, port }, text, connectImpl, timeoutMs) {
       finish(false)
       return
     }
+    // the greeting is a reply CODE: the first reply must start with it, followed by a space, a dash or the line end
+    // (codex review of #422: "421 ... 192.0.2.220" is a refusal, not a greeting). It may arrive in pieces.
     socket.on('data', (chunk) => {
       seen = (seen + String(chunk)).slice(0, 2048)
-      if (text && seen.includes(text)) finish(socket.authorized !== false)
+      if (!text) return
+      if (seen.length > text.length) {
+        finish(seen.startsWith(text) && /[ \-\r\n]/.test(seen[text.length]) && socket.authorized !== false)
+      } else if (!text.startsWith(seen)) finish(false)
     })
     socket.on('error', () => finish(false))
     socket.on('close', () => finish(false))

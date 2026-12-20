@@ -56,7 +56,11 @@ export function decide(state, verdicts, now, opts = {}) {
   // when that decision OR this run's probe contradicts it: either way the site answered, and leaving it out only
   // keeps another service's hold, it never opens anything (also for an older check read out of order).
   const unconfirmedNow = Object.fromEntries(Object.entries(verdicts).map(([k, v]) => [k, isUnconfirmed(state?.[k], v, k, opts)]))
-  const failingSlugs = Object.entries(verdicts).filter(([k, v]) => v !== 'up' && !unconfirmedNow[k] && !opts.unconfirmed?.[k]).map(([k]) => k)
+  // ...except a failure the first read of this same check already COUNTED: a later probe answer must not take it out
+  // of "alone", or the retry of another service's failed public action turns into a fresh hold (codex review of #422)
+  const countedFailure = (k) => !!opts.check && state?.[k]?.check === opts.check && state[k].down > 0 &&
+    !(Array.isArray(state[k].unconfirmed) && state[k].unconfirmed.includes(opts.check))
+  const failingSlugs = Object.entries(verdicts).filter(([k, v]) => v !== 'up' && !unconfirmedNow[k] && (!opts.unconfirmed?.[k] || countedFailure(k))).map(([k]) => k)
   for (const [slug, verdict] of Object.entries(verdicts)) {
     const known = !!next[slug]
     if (!COMPONENT[verdict]) throw new Error(`unknown verdict "${verdict}" for ${slug}`)
