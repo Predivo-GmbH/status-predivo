@@ -4,10 +4,10 @@
     "url": "https://predivo.ch/de",
     "icon": "https://predivo.ch/favicon-32x32.png",
     "slug": "website",
-    "status": "up",
+    "status": "down",
     "uptime": "97.34%",
-    "uptimeDay": "71.42%",
-    "uptimeWeek": "83.36%",
+    "uptimeDay": "70.45%",
+    "uptimeWeek": "83.23%",
     "uptimeMonth": "92.92%",
     "uptimeYear": "97.34%",
     "time": 1190,
@@ -16,7 +16,6 @@
     "timeMonth": 1268,
     "timeYear": 1190,
     "dailyMinutesDown": {
-      "2026-12-09": 14,
       "2026-12-10": 14,
       "2026-12-12": 541,
       "2026-12-11": 840,
@@ -27,7 +26,7 @@
       "2026-12-17": 335,
       "2026-12-18": 420,
       "2026-12-19": 394,
-      "2026-12-20": 350
+      "2026-12-20": 364
     }
   },
   {
@@ -35,10 +34,10 @@
     "url": "https://portal.predivo.ch",
     "icon": "https://predivo.ch/favicon-32x32.png",
     "slug": "client-portal",
-    "status": "up",
+    "status": "down",
     "uptime": "97.40%",
-    "uptimeDay": "78.47%",
-    "uptimeWeek": "87.92%",
+    "uptimeDay": "77.84%",
+    "uptimeWeek": "87.83%",
     "uptimeMonth": "93.15%",
     "uptimeYear": "97.40%",
     "time": 503,
@@ -47,7 +46,6 @@
     "timeMonth": 498,
     "timeYear": 503,
     "dailyMinutesDown": {
-      "2026-12-10": 10,
       "2026-12-11": 1233,
       "2026-12-12": 531,
       "2026-12-13": 18,
@@ -57,7 +55,7 @@
       "2026-12-17": 245,
       "2026-12-18": 308,
       "2026-12-19": 310,
-      "2026-12-20": 278
+      "2026-12-20": 287
     }
   },
   {
@@ -65,10 +63,10 @@
     "url": "https://predivo.ch/api/contact.php",
     "icon": "https://icons.duckduckgo.com/ip3/predivo.ch.ico",
     "slug": "contact-form",
-    "status": "up",
+    "status": "down",
     "uptime": "98.16%",
-    "uptimeDay": "86.42%",
-    "uptimeWeek": "92.56%",
+    "uptimeDay": "86.12%",
+    "uptimeWeek": "92.52%",
     "uptimeMonth": "95.17%",
     "uptimeYear": "98.16%",
     "time": 453,
@@ -77,7 +75,6 @@
     "timeMonth": 451,
     "timeYear": 453,
     "dailyMinutesDown": {
-      "2026-12-09": 5,
       "2026-12-10": 5,
       "2026-12-12": 523,
       "2026-12-11": 830,
@@ -88,7 +85,7 @@
       "2026-12-17": 143,
       "2026-12-18": 183,
       "2026-12-19": 210,
-      "2026-12-20": 180
+      "2026-12-20": 184
     }
   },
   {
@@ -116,9 +113,9 @@
     "url": "mail.predivo.ch",
     "icon": "https://icons.duckduckgo.com/ip3/null.ico",
     "slug": "email",
-    "status": "up",
+    "status": "down",
     "uptime": "98.52%",
-    "uptimeDay": "92.38%",
+    "uptimeDay": "92.36%",
     "uptimeWeek": "96.37%",
     "uptimeMonth": "96.10%",
     "uptimeYear": "98.52%",
@@ -128,7 +125,6 @@
     "timeMonth": 127,
     "timeYear": 128,
     "dailyMinutesDown": {
-      "2026-12-09": 1,
       "2026-12-10": 1,
       "2026-12-12": 515,
       "2026-12-11": 826,
