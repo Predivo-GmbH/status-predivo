@@ -1,6 +1,6 @@
 {
   "website": {
-    "down": 1,
+    "down": 2,
     "up": 0,
     "component": "operational",
     "incident": null,
@@ -8,10 +8,10 @@
       "id": "qxygfkq3lzpg",
       "at": "2026-12-21T10:44:18.223Z"
     },
-    "check": 1797851378
+    "check": 1797852527
   },
   "client-portal": {
-    "down": 1,
+    "down": 2,
     "up": 0,
     "component": "operational",
     "incident": null,
@@ -19,10 +19,10 @@
       "id": "l4rvwlq9xsr2",
       "at": "2026-12-21T10:44:18.223Z"
     },
-    "check": 1797851378
+    "check": 1797852527
   },
   "contact-form": {
-    "down": 1,
+    "down": 2,
     "up": 0,
     "component": "operational",
     "incident": null,
@@ -30,18 +30,18 @@
       "id": "vwdy3yfbjn26",
       "at": "2026-12-21T10:44:18.223Z"
     },
-    "check": 1797851378
+    "check": 1797852527
   },
   "client-portal-signin": {
     "down": 0,
-    "up": 10917,
+    "up": 10918,
     "component": "operational",
     "incident": null,
     "lastResolved": null,
-    "check": 1797851378
+    "check": 1797852527
   },
   "email": {
-    "down": 1,
+    "down": 2,
     "up": 0,
     "component": "operational",
     "incident": null,
@@ -49,6 +49,6 @@
       "id": "pmk8y7xf3kbj",
       "at": "2026-12-21T10:44:18.223Z"
     },
-    "check": 1797851378
+    "check": 1797852527
   }
 }
