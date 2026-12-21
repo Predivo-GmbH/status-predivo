@@ -1,54 +1,54 @@
 {
   "website": {
-    "down": 1,
-    "up": 0,
+    "down": 0,
+    "up": 1,
     "component": "operational",
     "incident": null,
     "lastResolved": {
       "id": "qxygfkq3lzpg",
       "at": "2026-12-21T10:44:18.223Z"
     },
-    "check": 1797857993
+    "check": 1797858037
   },
   "client-portal": {
-    "down": 1,
-    "up": 0,
+    "down": 0,
+    "up": 1,
     "component": "operational",
     "incident": null,
     "lastResolved": {
       "id": "l4rvwlq9xsr2",
       "at": "2026-12-21T10:44:18.223Z"
     },
-    "check": 1797857993
+    "check": 1797858037
   },
   "contact-form": {
-    "down": 1,
-    "up": 0,
+    "down": 0,
+    "up": 1,
     "component": "operational",
     "incident": null,
     "lastResolved": {
       "id": "vwdy3yfbjn26",
       "at": "2026-12-21T10:44:18.223Z"
     },
-    "check": 1797857993
+    "check": 1797858037
   },
   "client-portal-signin": {
     "down": 0,
-    "up": 10926,
+    "up": 10927,
     "component": "operational",
     "incident": null,
     "lastResolved": null,
-    "check": 1797857993
+    "check": 1797858037
   },
   "email": {
-    "down": 1,
-    "up": 0,
+    "down": 0,
+    "up": 1,
     "component": "operational",
     "incident": null,
     "lastResolved": {
       "id": "pmk8y7xf3kbj",
       "at": "2026-12-21T10:44:18.223Z"
     },
-    "check": 1797857993
+    "check": 1797858037
   }
 }
