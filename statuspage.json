@@ -15,6 +15,10 @@
     "client-portal-signin": [200]
   },
   "false_alarms": {
-    "vpx3fyksh63z": "11.12.2026 client portal: a page title change hid the words the check looks for; the portal answered HTTP 200 on every attempt (Cockpit #1532, fixed by #1569)"
+    "vpx3fyksh63z": "11.12.2026 client portal: a page title change hid the words the check looks for; the portal answered HTTP 200 on every attempt (Cockpit #1532, fixed by #1569)",
+    "98qsmw2prpf7": "21.12.2026 13:12-13:51 UTC website: the prober's runner (Uptime CI 50808256445) got no answer at all (HTTP 0, curl timeout on every attempt) while the same web server answered status-mitchind's runners with HTTP 200 in under 1 s in the same minutes (runs 50809062080, 50810406126, 50811513626, 50812700858)",
+    "m4dvvfyxb1nv": "21.12.2026 13:12-13:51 UTC client portal: same runner route fault as 98qsmw2prpf7 (HTTP 0 on every attempt, same web server answering other runners with HTTP 200)",
+    "x6yv3ksmjpxn": "21.12.2026 13:12-13:51 UTC contact form: same runner route fault as 98qsmw2prpf7 (HTTP 0 on every attempt, same web server answering other runners with HTTP 200)",
+    "tdch0nzp5s5f": "21.12.2026 13:12-13:51 UTC email: same runner route fault as 98qsmw2prpf7 (no connection on every attempt to a host on the same web server, which answered other runners in the same minutes)"
   }
 }
