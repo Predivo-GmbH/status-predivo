@@ -8,8 +8,11 @@
       "id": "98qsmw2prpf7",
       "at": "2026-12-21T13:59:30.338Z"
     },
-    "check": 1797863210,
-    "counted": []
+    "check": 1797864806,
+    "counted": [],
+    "unconfirmed": [
+      1797864806
+    ]
   },
   "client-portal": {
     "down": 0,
@@ -20,8 +23,11 @@
       "id": "m4dvvfyxb1nv",
       "at": "2026-12-21T13:59:30.338Z"
     },
-    "check": 1797863210,
-    "counted": []
+    "check": 1797864806,
+    "counted": [],
+    "unconfirmed": [
+      1797864806
+    ]
   },
   "contact-form": {
     "down": 0,
@@ -32,16 +38,19 @@
       "id": "x6yv3ksmjpxn",
       "at": "2026-12-21T13:59:30.338Z"
     },
-    "check": 1797863210,
-    "counted": []
+    "check": 1797864806,
+    "counted": [],
+    "unconfirmed": [
+      1797864806
+    ]
   },
   "client-portal-signin": {
     "down": 0,
-    "up": 10935,
+    "up": 10936,
     "component": "operational",
     "incident": null,
     "lastResolved": null,
-    "check": 1797863210,
+    "check": 1797864806,
     "counted": []
   },
   "email": {
@@ -53,7 +62,10 @@
       "id": "tdch0nzp5s5f",
       "at": "2026-12-21T13:59:30.338Z"
     },
-    "check": 1797863210,
-    "counted": []
+    "check": 1797864806,
+    "counted": [],
+    "unconfirmed": [
+      1797864806
+    ]
   }
 }
