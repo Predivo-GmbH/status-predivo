@@ -1,20 +1,21 @@
 {
   "website": {
-    "down": 0,
-    "up": 1,
+    "down": 1,
+    "up": 0,
     "component": "operational",
     "incident": null,
     "lastResolved": {
       "id": "98qsmw2prpf7",
       "at": "2026-12-21T13:59:30.338Z"
     },
-    "check": 1797885644,
+    "check": 1797887167,
     "counted": [
       1797870936,
       1797878572,
       1797880496,
       1797882959,
-      1797885576
+      1797885576,
+      1797887167
     ],
     "unconfirmed": [
       1797864806,
@@ -26,21 +27,22 @@
     ]
   },
   "client-portal": {
-    "down": 0,
-    "up": 1,
+    "down": 1,
+    "up": 0,
     "component": "operational",
     "incident": null,
     "lastResolved": {
       "id": "m4dvvfyxb1nv",
       "at": "2026-12-21T13:59:30.338Z"
     },
-    "check": 1797885644,
+    "check": 1797887167,
     "counted": [
       1797870936,
       1797878572,
       1797880496,
       1797882959,
-      1797885576
+      1797885576,
+      1797887167
     ],
     "unconfirmed": [
       1797864806,
@@ -52,21 +54,22 @@
     ]
   },
   "contact-form": {
-    "down": 0,
-    "up": 1,
+    "down": 1,
+    "up": 0,
     "component": "operational",
     "incident": null,
     "lastResolved": {
       "id": "x6yv3ksmjpxn",
       "at": "2026-12-21T13:59:30.338Z"
     },
-    "check": 1797885644,
+    "check": 1797887167,
     "counted": [
       1797870936,
       1797878572,
       1797880496,
       1797882959,
-      1797885576
+      1797885576,
+      1797887167
     ],
     "unconfirmed": [
       1797864806,
@@ -79,29 +82,30 @@
   },
   "client-portal-signin": {
     "down": 0,
-    "up": 10971,
+    "up": 10972,
     "component": "operational",
     "incident": null,
     "lastResolved": null,
-    "check": 1797885644,
+    "check": 1797887167,
     "counted": []
   },
   "email": {
-    "down": 0,
-    "up": 1,
+    "down": 1,
+    "up": 0,
     "component": "operational",
     "incident": null,
     "lastResolved": {
       "id": "tdch0nzp5s5f",
       "at": "2026-12-21T13:59:30.338Z"
     },
-    "check": 1797885644,
+    "check": 1797887167,
     "counted": [
       1797870936,
       1797878572,
       1797880496,
       1797882959,
-      1797885576
+      1797885576,
+      1797887167
     ],
     "unconfirmed": [
       1797864806,
