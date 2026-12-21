@@ -8,8 +8,24 @@
 - Not changed: a check that times out takes 5 minutes per service, so one Uptime run of a full outage lasts about 20 minutes.
 - Accepted limit: if the last 50 pages of Uptime CI runs (more than 400 runs in a row) hold no successful check, the sync stops with an error instead of acting on unconfirmed results. A fallback that kept acting without a check drew new review findings on each attempt and was removed.
 
+## 2026-12-20 - a no-answer failure counts only if a second probe gets no answer either (port of status-mitchind #60)
+
+- Why: on 17, 18, 19 and 20.12.2026 Uptime CI runners got no answer at all from our one web-host address (website, client portal, contact form and mail server; HTTP 0 / tcp-ping timeout) while the sign-in service in the same run answered and the office reached all four. Each wave opened four public incidents and emailed subscribers (four on 20.12.2026 alone).
+- Chosen: status-mitchind #60's rule, unchanged (scripts/lib/decide.mjs isUnconfirmed / opts.unconfirmed, the sync asks before reading state), configured for the four services on that host. The mail server, checked by Upptime with tcp-ping on port 465, is asked with a TLS connection: normal answer = verified certificate for mail.predivo.ch plus the mail server's "220" greeting (stronger than Upptime's bare TCP connect, so a contradicted failure needs more proof, never less).
+- Not given a second probe: client-portal-signin (another provider, not affected, and its check sends a request header this probe does not carry).
+- Alternatives not taken: changing .upptimerc.yml timeouts (refused by Setup CI and does not help when the route is gone for 20 minutes); marking each incident a false alarm by hand afterwards (subscribers have already been emailed).
+- Accepted limit: the second probe also runs on a GitHub runner; if both runners lose the route, the incident still opens, as before. Worst case it adds 4 x 20 s to a sync job whose limit is 10 minutes.
+- Not ported from status-mitchind: its per-check replay (status-predivo #174 was closed); the rule works on the single check this repo reads.
+
 ## 2026-12-21 - one false-alarm entry for all four incidents of one route fault
 
 - Chosen: the four Predivo incidents opened at 13:51 UTC (website 98qsmw2prpf7, client portal m4dvvfyxb1nv, contact form x6yv3ksmjpxn, email tdch0nzp5s5f) go into `false_alarms` in one change, from the board row of the website incident. All four come from the same Uptime CI run (50808256445), whose runner got HTTP 0 on every attempt to a host on one web server, while status-mitchind's runners got HTTP 200 from that same server in the same minutes.
 - Alternatives: only the website incident here, with each sibling board row adding its own (four pull requests that change the same lines and conflict); waiting for every sibling row's look back first (the bars would keep counting a non-outage in the meantime).
 - Known: the website incident's look back («Fehlalarm: …», Status update run 50818201765) is posted. The other three incidents' look backs belong to their own board rows. An entry in `false_alarms` only stops the bars from counting the minutes. It does not post or change any text.
+
+## 2026-12-21 - the orphaned second-probe PR is carried by the 21.12 client-portal row (incident m4dvvfyxb1nv)
+
+- Why: #422 (above) was never merged. Its board row closed on 20.12 when its alarm stopped, and its session ended before the merge. On 21.12 the same no-answer wave came three times (11:41, 12:45, 13:17 UTC). The third opened four public incidents, while status-mitchind's checker reached the same web server with HTTP 200 in the same minutes.
+- Chosen: the same change, unchanged, as a new PR on current master owned by the client-portal row. That way a session that may merge its own reviewed PR holds it, and #422 gets a pointer.
+- Alternatives not taken: pushing onto #422's branch (another session's PR); leaving #422 open and asking another session to adopt it (the waves keep emailing subscribers meanwhile); editing the probe logic again (five Codex rounds already shaped it).
+- Also decided: the 21.12 client-portal review says «Fehlalarm» rather than «cause not proven», because this time a second runner measured the same server answering in the same minutes (rule 12 of status-page-standard.md). Its false_alarms entry rides in #555 with the other three incidents of that wave.
