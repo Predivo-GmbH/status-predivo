@@ -14,6 +14,12 @@
     "contact-form": [405],
     "client-portal-signin": [200]
   },
+  "second_probe": {
+    "website": { "url": "https://predivo.ch/de", "codes": [200], "text": "Predivo", "max_ms": 10000 },
+    "client-portal": { "url": "https://portal.predivo.ch", "codes": [200], "text": "Project Portal", "max_ms": 10000 },
+    "contact-form": { "url": "https://predivo.ch/api/contact.php", "codes": [405], "text": "Method not allowed", "max_ms": 10000 },
+    "email": { "url": "tls://mail.predivo.ch:465", "text": "220" }
+  },
   "false_alarms": {
     "vpx3fyksh63z": "11.12.2026 client portal: a page title change hid the words the check looks for; the portal answered HTTP 200 on every attempt (Cockpit #1532, fixed by #1569)",
     "98qsmw2prpf7": "21.12.2026 13:12-13:51 UTC website: the prober's runner (Uptime CI 50808256445) got no answer at all (HTTP 0, curl timeout on every attempt) while the same web server answered status-mitchind's runners with HTTP 200 in under 1 s in the same minutes (runs 50809062080, 50810406126, 50811513626, 50812700858)",
