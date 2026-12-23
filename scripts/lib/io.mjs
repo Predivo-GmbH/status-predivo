@@ -2,6 +2,7 @@
 // and post-update.mjs (layers B and C): the Statuspage API and the incident state on the
 // incident-state branch (GitHub contents API, sha-checked so two runs never overwrite each other).
 import fs from 'fs'
+import { verdictsFrom } from './verdict-source.mjs'
 
 export const cfg = JSON.parse(fs.readFileSync('statuspage.json', 'utf8'))
 
@@ -49,8 +50,12 @@ export async function saveState(state, sha) {
   if (r.status !== 200 && r.status !== 201) throw new Error(`could not save ${FILE}: HTTP ${r.status} ${JSON.stringify(r.j).slice(0, 160)}`)
 }
 
-/** Upptime's latest verdict per mapped service: { slug: 'up' | 'down' | 'degraded' } */
+/** Upptime's latest verdict per mapped service: { slug: 'up' | 'down' | 'degraded' }.
+ * The status in history/<slug>.yml wins over history/summary.json, which can lag a whole status change
+ * (23.12.2026, scripts/lib/verdict-source.mjs). */
 export function verdicts() {
   const summary = JSON.parse(fs.readFileSync('history/summary.json', 'utf8'))
-  return Object.fromEntries(summary.filter((s) => cfg.components[s.slug]).map((s) => [s.slug, s.status]))
+  return verdictsFrom(summary, cfg.components, (slug) => {
+    try { return fs.readFileSync(`history/${slug}.yml`, 'utf8') } catch { return null }
+  })
 }

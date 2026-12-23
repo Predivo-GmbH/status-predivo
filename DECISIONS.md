@@ -29,3 +29,10 @@
 - Chosen: the same change, unchanged, as a new PR on current master owned by the client-portal row. That way a session that may merge its own reviewed PR holds it, and #422 gets a pointer.
 - Alternatives not taken: pushing onto #422's branch (another session's PR); leaving #422 open and asking another session to adopt it (the waves keep emailing subscribers meanwhile); editing the probe logic again (five Codex rounds already shaped it).
 - Also decided: the 21.12 client-portal review says «Fehlalarm» rather than «cause not proven», because this time a second runner measured the same server answering in the same minutes (rule 12 of status-page-standard.md). Its false_alarms entry rides in #555 with the other three incidents of that wave.
+
+## 2026-12-23 - the check's own history file is the verdict, summary.json only the fallback
+
+- Why: at 13:47 UTC Upptime wrote history/website.yml "up, 200" but its summary (built from GitHub's commit list while the same run was still pushing) kept "website: down". summary.json is rebuilt only on the next status change, so every sync read "down with code 200" (a content failure) and held a working website; at the end of the 30-minute hold it would have opened a public incident and emailed subscribers. Stopped this time by re-running Summary CI by hand (run 51351982387).
+- Chosen: verdicts() takes the "status:" line of history/<slug>.yml, which the sync already pins to the check's moment together with summary.json; summary.json decides only when that file is unreadable or carries no known status (scripts/lib/verdict-source.mjs, test/verdict-source.test.mjs).
+- Alternatives not taken: re-running Summary CI after every check (one more job per check, and it still races the push); making contentFailure() also require the history file to say "down" (fixes the hold but leaves the stale "down" verdict counting towards an incident and the colour); waiting for Upptime to fix its summary race upstream.
+- Not done here: status-mitchind's verdicts() is a different, later version (it has an "own" mode) and was not changed or judged in this change; status-leaderanswers has no prober scripts.
