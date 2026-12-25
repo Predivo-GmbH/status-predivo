@@ -1,16 +1,15 @@
 {
   "website": {
-    "down": 0,
-    "up": 49,
+    "down": 1,
+    "up": 0,
     "component": "operational",
     "incident": null,
     "lastResolved": {
       "id": "98qsmw2prpf7",
       "at": "2026-12-21T13:59:30.338Z"
     },
-    "check": 1798223009,
+    "check": 1798224565,
     "counted": [
-      1798034085,
       1798034479,
       1798041297,
       1798074704,
@@ -19,7 +18,8 @@
       1798094334,
       1798167435,
       1798187698,
-      1798196152
+      1798196152,
+      1798224565
     ],
     "unconfirmed": [
       1798170788,
@@ -39,17 +39,16 @@
     }
   },
   "client-portal": {
-    "down": 0,
-    "up": 49,
+    "down": 1,
+    "up": 0,
     "component": "operational",
     "incident": null,
     "lastResolved": {
       "id": "m4dvvfyxb1nv",
       "at": "2026-12-21T13:59:30.338Z"
     },
-    "check": 1798223009,
+    "check": 1798224565,
     "counted": [
-      1797955016,
       1797997041,
       1798041297,
       1798074704,
@@ -58,7 +57,8 @@
       1798094334,
       1798167435,
       1798187698,
-      1798196152
+      1798196152,
+      1798224565
     ],
     "unconfirmed": [
       1798170788,
@@ -74,17 +74,16 @@
     ]
   },
   "contact-form": {
-    "down": 0,
-    "up": 49,
+    "down": 1,
+    "up": 0,
     "component": "operational",
     "incident": null,
     "lastResolved": {
       "id": "x6yv3ksmjpxn",
       "at": "2026-12-21T13:59:30.338Z"
     },
-    "check": 1798223009,
+    "check": 1798224565,
     "counted": [
-      1797997041,
       1798041297,
       1798074704,
       1798081336,
@@ -93,7 +92,8 @@
       1798157296,
       1798167435,
       1798187698,
-      1798196152
+      1798196152,
+      1798224565
     ],
     "unconfirmed": [
       1798170788,
@@ -110,25 +110,24 @@
   },
   "client-portal-signin": {
     "down": 0,
-    "up": 11568,
+    "up": 11569,
     "component": "operational",
     "incident": null,
     "lastResolved": null,
-    "check": 1798223009,
+    "check": 1798224565,
     "counted": []
   },
   "email": {
-    "down": 0,
-    "up": 49,
+    "down": 1,
+    "up": 0,
     "component": "operational",
     "incident": null,
     "lastResolved": {
       "id": "tdch0nzp5s5f",
       "at": "2026-12-21T13:59:30.338Z"
     },
-    "check": 1798223009,
+    "check": 1798224565,
     "counted": [
-      1797955016,
       1797997041,
       1798041297,
       1798074704,
@@ -137,7 +136,8 @@
       1798094334,
       1798167435,
       1798187698,
-      1798196152
+      1798196152,
+      1798224565
     ],
     "unconfirmed": [
       1798170788,
