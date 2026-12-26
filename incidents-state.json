@@ -1,16 +1,16 @@
 {
   "website": {
-    "down": 2,
-    "up": 0,
-    "component": "major_outage",
+    "down": 0,
+    "up": 1,
+    "component": "operational",
     "incident": {
       "id": "z5vbv03c48b5",
-      "status": "investigating",
+      "status": "monitoring",
       "kind": "down",
-      "lastPostAt": "2026-12-26T15:21:45.471Z"
+      "lastPostAt": "2026-12-26T15:22:14.237Z"
     },
     "lastResolved": null,
-    "check": 1798298422,
+    "check": 1798298463,
     "counted": [
       1798074704,
       1798081336,
@@ -41,17 +41,17 @@
     }
   },
   "client-portal": {
-    "down": 2,
-    "up": 0,
-    "component": "major_outage",
+    "down": 0,
+    "up": 1,
+    "component": "operational",
     "incident": {
       "id": "gbm8mbds3ygb",
-      "status": "investigating",
+      "status": "monitoring",
       "kind": "down",
-      "lastPostAt": "2026-12-26T15:21:45.471Z"
+      "lastPostAt": "2026-12-26T15:22:14.237Z"
     },
     "lastResolved": null,
-    "check": 1798298422,
+    "check": 1798298463,
     "counted": [
       1798074704,
       1798081336,
@@ -78,17 +78,17 @@
     ]
   },
   "contact-form": {
-    "down": 2,
-    "up": 0,
-    "component": "major_outage",
+    "down": 0,
+    "up": 1,
+    "component": "operational",
     "incident": {
       "id": "f3bwzzmp9bzk",
-      "status": "investigating",
+      "status": "monitoring",
       "kind": "down",
-      "lastPostAt": "2026-12-26T15:21:45.471Z"
+      "lastPostAt": "2026-12-26T15:22:14.237Z"
     },
     "lastResolved": null,
-    "check": 1798298422,
+    "check": 1798298463,
     "counted": [
       1798081336,
       1798090725,
@@ -116,25 +116,25 @@
   },
   "client-portal-signin": {
     "down": 0,
-    "up": 11711,
+    "up": 11712,
     "component": "operational",
     "incident": null,
     "lastResolved": null,
-    "check": 1798298422,
+    "check": 1798298463,
     "counted": []
   },
   "email": {
-    "down": 2,
-    "up": 0,
-    "component": "major_outage",
+    "down": 0,
+    "up": 1,
+    "component": "operational",
     "incident": {
       "id": "0y19hngxl82w",
-      "status": "investigating",
+      "status": "monitoring",
       "kind": "down",
-      "lastPostAt": "2026-12-26T15:21:45.471Z"
+      "lastPostAt": "2026-12-26T15:22:14.237Z"
     },
     "lastResolved": null,
-    "check": 1798298422,
+    "check": 1798298463,
     "counted": [
       1798074704,
       1798081336,
