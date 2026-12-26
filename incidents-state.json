@@ -1,16 +1,17 @@
 {
   "website": {
-    "down": 1,
+    "down": 2,
     "up": 0,
-    "component": "operational",
-    "incident": null,
-    "lastResolved": {
-      "id": "98qsmw2prpf7",
-      "at": "2026-12-21T13:59:30.338Z"
+    "component": "major_outage",
+    "incident": {
+      "id": "z5vbv03c48b5",
+      "status": "investigating",
+      "kind": "down",
+      "lastPostAt": "2026-12-26T15:21:45.471Z"
     },
-    "check": 1798297277,
+    "lastResolved": null,
+    "check": 1798298422,
     "counted": [
-      1798041297,
       1798074704,
       1798081336,
       1798090725,
@@ -19,7 +20,8 @@
       1798187698,
       1798196152,
       1798224565,
-      1798297277
+      1798297277,
+      1798298422
     ],
     "unconfirmed": [
       1798258181,
@@ -39,17 +41,18 @@
     }
   },
   "client-portal": {
-    "down": 1,
+    "down": 2,
     "up": 0,
-    "component": "operational",
-    "incident": null,
-    "lastResolved": {
-      "id": "m4dvvfyxb1nv",
-      "at": "2026-12-21T13:59:30.338Z"
+    "component": "major_outage",
+    "incident": {
+      "id": "gbm8mbds3ygb",
+      "status": "investigating",
+      "kind": "down",
+      "lastPostAt": "2026-12-26T15:21:45.471Z"
     },
-    "check": 1798297277,
+    "lastResolved": null,
+    "check": 1798298422,
     "counted": [
-      1798041297,
       1798074704,
       1798081336,
       1798090725,
@@ -58,7 +61,8 @@
       1798187698,
       1798196152,
       1798224565,
-      1798297277
+      1798297277,
+      1798298422
     ],
     "unconfirmed": [
       1798258181,
@@ -74,17 +78,18 @@
     ]
   },
   "contact-form": {
-    "down": 1,
+    "down": 2,
     "up": 0,
-    "component": "operational",
-    "incident": null,
-    "lastResolved": {
-      "id": "x6yv3ksmjpxn",
-      "at": "2026-12-21T13:59:30.338Z"
+    "component": "major_outage",
+    "incident": {
+      "id": "f3bwzzmp9bzk",
+      "status": "investigating",
+      "kind": "down",
+      "lastPostAt": "2026-12-26T15:21:45.471Z"
     },
-    "check": 1798297277,
+    "lastResolved": null,
+    "check": 1798298422,
     "counted": [
-      1798074704,
       1798081336,
       1798090725,
       1798094334,
@@ -93,7 +98,8 @@
       1798187698,
       1798196152,
       1798224565,
-      1798297277
+      1798297277,
+      1798298422
     ],
     "unconfirmed": [
       1798258181,
@@ -110,25 +116,26 @@
   },
   "client-portal-signin": {
     "down": 0,
-    "up": 11710,
+    "up": 11711,
     "component": "operational",
     "incident": null,
     "lastResolved": null,
-    "check": 1798297277,
+    "check": 1798298422,
     "counted": []
   },
   "email": {
-    "down": 1,
+    "down": 2,
     "up": 0,
-    "component": "operational",
-    "incident": null,
-    "lastResolved": {
-      "id": "tdch0nzp5s5f",
-      "at": "2026-12-21T13:59:30.338Z"
+    "component": "major_outage",
+    "incident": {
+      "id": "0y19hngxl82w",
+      "status": "investigating",
+      "kind": "down",
+      "lastPostAt": "2026-12-26T15:21:45.471Z"
     },
-    "check": 1798297277,
+    "lastResolved": null,
+    "check": 1798298422,
     "counted": [
-      1798041297,
       1798074704,
       1798081336,
       1798090725,
@@ -137,7 +144,8 @@
       1798187698,
       1798196152,
       1798224565,
-      1798297277
+      1798297277,
+      1798298422
     ],
     "unconfirmed": [
       1798258181,
