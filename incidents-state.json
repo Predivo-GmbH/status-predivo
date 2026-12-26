@@ -1,16 +1,14 @@
 {
   "website": {
     "down": 0,
-    "up": 2,
+    "up": 3,
     "component": "operational",
-    "incident": {
+    "incident": null,
+    "lastResolved": {
       "id": "z5vbv03c48b5",
-      "status": "monitoring",
-      "kind": "down",
-      "lastPostAt": "2026-12-26T15:22:14.585Z"
+      "at": "2026-12-26T15:29:28.486Z"
     },
-    "lastResolved": null,
-    "check": 1798298581,
+    "check": 1798298945,
     "counted": [
       1798074704,
       1798081336,
@@ -42,16 +40,14 @@
   },
   "client-portal": {
     "down": 0,
-    "up": 2,
+    "up": 3,
     "component": "operational",
-    "incident": {
+    "incident": null,
+    "lastResolved": {
       "id": "gbm8mbds3ygb",
-      "status": "monitoring",
-      "kind": "down",
-      "lastPostAt": "2026-12-26T15:22:16.272Z"
+      "at": "2026-12-26T15:29:28.486Z"
     },
-    "lastResolved": null,
-    "check": 1798298581,
+    "check": 1798298945,
     "counted": [
       1798074704,
       1798081336,
@@ -79,16 +75,14 @@
   },
   "contact-form": {
     "down": 0,
-    "up": 2,
+    "up": 3,
     "component": "operational",
-    "incident": {
+    "incident": null,
+    "lastResolved": {
       "id": "f3bwzzmp9bzk",
-      "status": "monitoring",
-      "kind": "down",
-      "lastPostAt": "2026-12-26T15:22:17.996Z"
+      "at": "2026-12-26T15:29:28.486Z"
     },
-    "lastResolved": null,
-    "check": 1798298581,
+    "check": 1798298945,
     "counted": [
       1798081336,
       1798090725,
@@ -116,25 +110,23 @@
   },
   "client-portal-signin": {
     "down": 0,
-    "up": 11713,
+    "up": 11714,
     "component": "operational",
     "incident": null,
     "lastResolved": null,
-    "check": 1798298581,
+    "check": 1798298945,
     "counted": []
   },
   "email": {
     "down": 0,
-    "up": 2,
+    "up": 3,
     "component": "operational",
-    "incident": {
+    "incident": null,
+    "lastResolved": {
       "id": "0y19hngxl82w",
-      "status": "monitoring",
-      "kind": "down",
-      "lastPostAt": "2026-12-26T15:22:19.734Z"
+      "at": "2026-12-26T15:29:28.486Z"
     },
-    "lastResolved": null,
-    "check": 1798298581,
+    "check": 1798298945,
     "counted": [
       1798074704,
       1798081336,
