@@ -1,16 +1,16 @@
 {
   "website": {
     "down": 0,
-    "up": 1,
+    "up": 2,
     "component": "operational",
     "incident": {
       "id": "z5vbv03c48b5",
       "status": "monitoring",
       "kind": "down",
-      "lastPostAt": "2026-12-26T15:22:14.237Z"
+      "lastPostAt": "2026-12-26T15:22:14.585Z"
     },
     "lastResolved": null,
-    "check": 1798298463,
+    "check": 1798298581,
     "counted": [
       1798074704,
       1798081336,
@@ -42,16 +42,16 @@
   },
   "client-portal": {
     "down": 0,
-    "up": 1,
+    "up": 2,
     "component": "operational",
     "incident": {
       "id": "gbm8mbds3ygb",
       "status": "monitoring",
       "kind": "down",
-      "lastPostAt": "2026-12-26T15:22:14.237Z"
+      "lastPostAt": "2026-12-26T15:22:16.272Z"
     },
     "lastResolved": null,
-    "check": 1798298463,
+    "check": 1798298581,
     "counted": [
       1798074704,
       1798081336,
@@ -79,16 +79,16 @@
   },
   "contact-form": {
     "down": 0,
-    "up": 1,
+    "up": 2,
     "component": "operational",
     "incident": {
       "id": "f3bwzzmp9bzk",
       "status": "monitoring",
       "kind": "down",
-      "lastPostAt": "2026-12-26T15:22:14.237Z"
+      "lastPostAt": "2026-12-26T15:22:17.996Z"
     },
     "lastResolved": null,
-    "check": 1798298463,
+    "check": 1798298581,
     "counted": [
       1798081336,
       1798090725,
@@ -116,25 +116,25 @@
   },
   "client-portal-signin": {
     "down": 0,
-    "up": 11712,
+    "up": 11713,
     "component": "operational",
     "incident": null,
     "lastResolved": null,
-    "check": 1798298463,
+    "check": 1798298581,
     "counted": []
   },
   "email": {
     "down": 0,
-    "up": 1,
+    "up": 2,
     "component": "operational",
     "incident": {
       "id": "0y19hngxl82w",
       "status": "monitoring",
       "kind": "down",
-      "lastPostAt": "2026-12-26T15:22:14.237Z"
+      "lastPostAt": "2026-12-26T15:22:19.734Z"
     },
     "lastResolved": null,
-    "check": 1798298463,
+    "check": 1798298581,
     "counted": [
       1798074704,
       1798081336,
