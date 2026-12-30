@@ -1,16 +1,17 @@
 {
   "website": {
-    "down": 1,
+    "down": 2,
     "up": 0,
-    "component": "operational",
-    "incident": null,
-    "lastResolved": {
-      "id": "z5vbv03c48b5",
-      "at": "2026-12-26T15:29:28.486Z"
+    "component": "major_outage",
+    "incident": {
+      "id": "hvbrjsl9xbzv",
+      "status": "investigating",
+      "kind": "down",
+      "lastPostAt": "2026-12-30T21:07:26.789Z"
     },
-    "check": 1798664529,
+    "lastResolved": null,
+    "check": 1798664791,
     "counted": [
-      1798187698,
       1798196152,
       1798224565,
       1798297277,
@@ -19,7 +20,8 @@
       1798373150,
       1798516988,
       1798637836,
-      1798664529
+      1798664529,
+      1798664791
     ],
     "unconfirmed": [
       1798609418,
@@ -39,17 +41,18 @@
     }
   },
   "client-portal": {
-    "down": 1,
+    "down": 2,
     "up": 0,
-    "component": "operational",
-    "incident": null,
-    "lastResolved": {
-      "id": "gbm8mbds3ygb",
-      "at": "2026-12-26T15:29:28.486Z"
+    "component": "major_outage",
+    "incident": {
+      "id": "3yzv5wtpbx6s",
+      "status": "investigating",
+      "kind": "down",
+      "lastPostAt": "2026-12-30T21:07:26.789Z"
     },
-    "check": 1798664529,
+    "lastResolved": null,
+    "check": 1798664791,
     "counted": [
-      1798187698,
       1798196152,
       1798224565,
       1798297277,
@@ -58,7 +61,8 @@
       1798373150,
       1798516988,
       1798637836,
-      1798664529
+      1798664529,
+      1798664791
     ],
     "unconfirmed": [
       1798609418,
@@ -74,15 +78,15 @@
     ]
   },
   "contact-form": {
-    "down": 1,
-    "up": 0,
+    "down": 0,
+    "up": 1,
     "component": "operational",
     "incident": null,
     "lastResolved": {
       "id": "f3bwzzmp9bzk",
       "at": "2026-12-26T15:29:28.486Z"
     },
-    "check": 1798664529,
+    "check": 1798664791,
     "counted": [
       1798187698,
       1798196152,
@@ -110,23 +114,23 @@
   },
   "client-portal-signin": {
     "down": 0,
-    "up": 12378,
+    "up": 12379,
     "component": "operational",
     "incident": null,
     "lastResolved": null,
-    "check": 1798664529,
+    "check": 1798664791,
     "counted": []
   },
   "email": {
-    "down": 1,
-    "up": 0,
+    "down": 0,
+    "up": 1,
     "component": "operational",
     "incident": null,
     "lastResolved": {
       "id": "0y19hngxl82w",
       "at": "2026-12-26T15:29:28.486Z"
     },
-    "check": 1798664529,
+    "check": 1798664791,
     "counted": [
       1798187698,
       1798196152,
